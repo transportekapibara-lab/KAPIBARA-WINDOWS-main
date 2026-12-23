@@ -28,7 +28,7 @@ const DEFAULT_TB_OVERRIDES = {
 
 const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF'];
 const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF']);
-const ONLINE_WINDOW_MS = 90_000;
+const ONLINE_WINDOW_MS = 180_000;
 
 function sanitizeUrlCredentials() {
   if (typeof window === 'undefined') return;
@@ -477,6 +477,20 @@ const canAccessStaffActions = () => Boolean(state.user && STAFF_ROLES.includes(S
 const isOwner = () => Boolean(state.user && String(state.user.role || '').toUpperCase() === 'OWNER');
 const canClearTrips = () => canAccessStaffActions();
 
+function formatRoleLabel(role) {
+  const r = String(role || 'USUARIO').trim().toUpperCase();
+  if (r === 'OWNER') return 'ADMIN / CREADOR';
+  return r || 'USUARIO';
+}
+
+function getRoleBadgeClass(role) {
+  const r = String(role || 'USUARIO').trim().toUpperCase();
+  if (r === 'OWNER') return 'role-tag role-owner';
+  if (r === 'ADMIN') return 'role-tag role-admin';
+  if (r === 'MODERADOR') return 'role-tag role-moderador';
+  return 'role-tag role-user';
+}
+
 function parseTripTimestamp(value) {
   if (!value) return 0;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
@@ -509,7 +523,9 @@ function getUserLastSeen(user) {
 
 function isUserOnline(user) {
   const ts = parseTripTimestamp(user?.lastSeenAt);
-  return ts > 0 && (Date.now() - ts) <= ONLINE_WINDOW_MS;
+  if (!ts) return false;
+  const diff = Date.now() - ts;
+  return diff <= ONLINE_WINDOW_MS && diff >= -30_000;
 }
 
 function getDriverLatestActivity(driver) {
@@ -765,10 +781,14 @@ function renderSessionsModal() {
       avatarEl.textContent = (u.username || 'TK').slice(0, 2).toUpperCase();
       applyAvatarVisual(avatarEl, profile.avatar, profile.avatarUrl);
 
+      const roleRaw = String(u.role || 'USUARIO').trim().toUpperCase();
+      const roleLabel = formatRoleLabel(roleRaw);
+      const roleClass = getRoleBadgeClass(roleRaw);
+
       const info = document.createElement('div');
       info.innerHTML = `
         <div><strong>${profile.displayName}</strong> <span class="muted">@${u.username}</span></div>
-        <div class="amber" style="font-size:0.78rem;">${u.role || 'USUARIO'}</div>
+        <div class="${roleClass}" style="font-size:0.78rem;">${roleLabel}</div>
       `;
 
       meta.append(avatarEl, info);
@@ -1255,7 +1275,7 @@ function renderAdminSubtab() {
             <tr>
               <td><code>${u.username}</code></td>
               <td>${u.name}</td>
-              <td class="amber">${u.role}</td>
+              <td class="${getRoleBadgeClass(u.role)}">${formatRoleLabel(u.role)}</td>
               <td class="${u.active !== false ? 'green' : 'pill-inactive'}">${u.registrationPending ? 'Pendiente de aprobación' : (u.active !== false ? 'Activo' : 'Inactivo')}</td>
               <td>
                 <button class="btn btn-amber" type="button" data-edit-staff="${u.id ?? u.username}">Editar</button>
@@ -1275,7 +1295,7 @@ function renderAdminSubtab() {
     const onlineCount = users.filter(isUserOnline).length;
     box.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
-        <span class="muted">En línea ahora: <strong class="green">${onlineCount}</strong> / ${users.length} (ventana de 90 s)</span>
+        <span class="muted">En línea ahora: <strong class="green">${onlineCount}</strong> / ${users.length} (ventana de 3 min)</span>
         <button id="btnRefreshSessions" type="button" class="btn btn-secondary btn-sm">Actualizar ahora</button>
       </div>
       <table>
@@ -1296,7 +1316,7 @@ function renderAdminSubtab() {
               <tr>
                 <td><code>${u.username}</code></td>
                 <td>${u.name || '-'}</td>
-                <td class="amber">${u.role || 'USUARIO'}</td>
+                <td class="${getRoleBadgeClass(u.role)}">${formatRoleLabel(u.role)}</td>
                 <td><span class="pill ${online ? 'pill-active' : 'pill-inactive'}">${online ? 'En línea' : 'Desconectado'}</span></td>
                 <td>${formatAuditDate(lastSeen)}</td>
               </tr>
@@ -1404,8 +1424,7 @@ function renderAdminSubtab() {
   const deletedDrivers = loadDeletedDrivers();
   const bannedCount = activeDrivers.filter((d) => d.banned).length;
   const overridesCount = Object.keys(overrides).length;
-  const roleUpper = String(state.user.role || '').toUpperCase();
-  const roleLabel = roleUpper === 'OWNER' ? 'ADMIN / CREADOR' : state.user.role;
+  const roleLabel = formatRoleLabel(state.user.role);
 
   const bansRowsHtml = activeDrivers.length
     ? activeDrivers.map((d) => `
@@ -1436,7 +1455,7 @@ function renderAdminSubtab() {
     <div style="display:grid;gap:14px;">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;background:#070e1a;border:1px solid var(--border);border-radius:10px;">
         <div>
-          <div style="font-size:1rem;">Sesión activa: <strong>${state.user.name}</strong> <span class="amber">(${roleLabel})</span></div>
+          <div style="font-size:1rem;">Sesión activa: <strong>${state.user.name}</strong> <span class="${getRoleBadgeClass(state.user.role)}">(${roleLabel})</span></div>
           <div class="muted" style="font-size:0.85rem;">Centro de control unificado de Transporte Kapibara.</div>
         </div>
         <div class="auth-row" style="gap:8px;">
