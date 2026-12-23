@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { neon } from '@neondatabase/serverless';
 import { hashPassword } from './auth.js';
 
 const DESKTOP_DATA_DIR = process.env.TK_DATA_DIR || '';
