@@ -19,6 +19,10 @@
               <span id="profileAvatarBadge" class="profile-avatar" data-avatar="TK">TK</span>
               <span>Mi perfil</span>
             </button>
+            <button id="btnOnlineUsers" type="button" class="profile-trigger hidden" aria-haspopup="dialog" aria-controls="sessionsModal">
+              <span class="profile-avatar online-pill-avatar" data-avatar="RADAR">●</span>
+              <span id="onlineUsersTriggerText">Conectados (0)</span>
+            </button>
           </div>
         </div>
       </div>
@@ -140,6 +144,17 @@
       </div>
       <div id="adminSubcontent" class="subcontent"></div>
     </section>
+
+    <dialog id="sessionsModal" class="card sessions-modal">
+      <div class="profile-modal-head">
+        <h3>Usuarios · Conectados y desconectados</h3>
+        <div class="actions">
+          <button type="button" id="btnSessionsRefresh" class="btn btn-secondary btn-sm">Actualizar</button>
+          <button type="button" id="btnSessionsCloseTop" class="btn btn-secondary btn-sm">✕</button>
+        </div>
+      </div>
+      <div id="sessionsModalBody" class="sessions-modal-body"></div>
+    </dialog>
 
     <dialog id="profileModal" class="card">
       <div class="profile-modal-head">
@@ -330,6 +345,14 @@
       rel="noopener noreferrer"
     >
       Discord
+    </a>
+    <a
+      class="btn btn-info"
+      href="./releases/conductor.exe"
+      download="conductor.exe"
+      rel="noopener noreferrer"
+    >
+      Buscar Actualizaciones
     </a>
     <a
       class="btn btn-whatsapp"

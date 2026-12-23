@@ -617,6 +617,90 @@ function compareRankingDrivers(a, b) {
   return diff * dir;
 }
 
+function renderSessionsTrigger() {
+  const btn = $('btnOnlineUsers');
+  const txt = $('onlineUsersTriggerText');
+  if (!btn || !txt) return;
+
+  const staff = canAccessStaffActions();
+  btn.classList.toggle('hidden', !staff);
+  if (!staff) return;
+
+  const users = state.staff || [];
+  const onlineCount = users.filter(isUserOnline).length;
+  txt.textContent = `Conectados (${onlineCount}/${users.length})`;
+  btn.classList.toggle('is-online', onlineCount > 0);
+}
+
+function renderSessionsModal() {
+  const body = $('sessionsModalBody');
+  if (!body) return;
+
+  const users = [...(state.staff || [])].sort((a, b) => {
+    const diff = Number(isUserOnline(b)) - Number(isUserOnline(a));
+    if (diff !== 0) return diff;
+    return parseTripTimestamp(getUserLastSeen(b)) - parseTripTimestamp(getUserLastSeen(a));
+  });
+
+  const onlineUsers = users.filter(isUserOnline);
+  const offlineUsers = users.filter((u) => !isUserOnline(u));
+
+  const renderGroup = (list, emptyText) => {
+    if (!list.length) return `<p class="muted">${emptyText}</p>`;
+    return `
+      <div class="session-card-list">
+        ${list.map((u) => {
+          const online = isUserOnline(u);
+          const lastSeen = getUserLastSeen(u);
+          return `
+            <div class="session-row">
+              <div class="session-user-meta">
+                <span class="profile-avatar ${online ? 'online-pill-avatar' : ''}" data-avatar="TK">${(u.username || 'TK').slice(0, 2).toUpperCase()}</span>
+                <div>
+                  <div><strong>${u.name || u.username}</strong> <span class="muted">@${u.username}</span></div>
+                  <div class="amber" style="font-size:0.78rem;">${u.role || 'USUARIO'}</div>
+                </div>
+              </div>
+              <div class="session-right">
+                <span class="pill ${online ? 'pill-active' : 'pill-inactive'}">${online ? 'En línea' : 'Desconectado'}</span>
+                <span class="muted" style="font-size:0.78rem;">${formatAuditDate(lastSeen)}</span>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+  };
+
+  body.innerHTML = `
+    <div class="sessions-grid">
+      <section class="sessions-section">
+        <h4>En línea (${onlineUsers.length})</h4>
+        ${renderGroup(onlineUsers, 'Nadie en línea en este momento.')}
+      </section>
+      <section class="sessions-section">
+        <h4>Desconectados (${offlineUsers.length})</h4>
+        ${renderGroup(offlineUsers, 'No hay usuarios desconectados.')}
+      </section>
+    </div>
+  `;
+}
+
+$('btnOnlineUsers')?.addEventListener('click', async () => {
+  await loadStaff();
+  renderSessionsTrigger();
+  renderSessionsModal();
+  $('sessionsModal')?.showModal();
+});
+
+$('btnSessionsCloseTop')?.addEventListener('click', () => $('sessionsModal')?.close());
+
+$('btnSessionsRefresh')?.addEventListener('click', async () => {
+  await loadStaff();
+  renderSessionsTrigger();
+  renderSessionsModal();
+});
+
 function renderHeaderAndAuth() {
   document.body.classList.toggle('auth-logged-out', !state.user);
   const admin = isAdmin();
@@ -654,6 +738,7 @@ function renderHeaderAndAuth() {
   }
 
   applyProfilePrefsToDom();
+  renderSessionsTrigger();
 
   const bannedTab = document.querySelector('[data-tab="banned"]');
   if (bannedTab) bannedTab.textContent = `Baneados (${state.banned.length})`;
@@ -1117,6 +1202,7 @@ function renderAdminSubtab() {
     `;
     $('btnRefreshSessions')?.addEventListener('click', async () => {
       await loadStaff();
+      renderSessionsTrigger();
       renderAdminSubtab();
     });
     return;
@@ -1367,6 +1453,7 @@ async function refreshAll() {
   renderMainTable();
   if (staff) {
     renderAdminSubtab();
+    if ($('sessionsModal')?.open) renderSessionsModal();
   }
 }
 
