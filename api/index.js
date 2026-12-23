@@ -5,6 +5,7 @@ import login from '../handlers/auth/login.js';
 import register from '../handlers/auth/register.js';
 import logout from '../handlers/auth/logout.js';
 import me from '../handlers/auth/me.js';
+import profile from '../handlers/auth/profile.js';
 import fleet from '../handlers/fleet/index.js';
 import fleetLive from '../handlers/fleet/live.js';
 import tripsExport from '../handlers/trips/export.js';
@@ -20,6 +21,7 @@ const ROUTES = new Map([
   ['auth/register', register],
   ['auth/logout', logout],
   ['auth/me', me],
+  ['auth/profile', profile],
   ['fleet', fleet],
   ['fleet/index', fleet],
   ['fleet/live', fleetLive],
