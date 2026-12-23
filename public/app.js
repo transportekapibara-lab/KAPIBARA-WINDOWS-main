@@ -26,9 +26,8 @@ const DEFAULT_TB_OVERRIDES = {
   iluciano: '566595'
 };
 
-const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO'];
+const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF'];
 const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF']);
-const STAFF_AVATAR_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
 const ONLINE_WINDOW_MS = 90_000;
 
 function sanitizeUrlCredentials() {
@@ -40,9 +39,8 @@ function sanitizeUrlCredentials() {
   }
 }
 
-function canUseStaffAvatar(roleOverride) {
-  const role = String(roleOverride ?? state.user?.role ?? '').toUpperCase();
-  return STAFF_AVATAR_ROLES.includes(role);
+function canUseStaffAvatar() {
+  return true;
 }
 
 function isSafeAvatarUrl(rawUrl) {
@@ -52,30 +50,27 @@ function isSafeAvatarUrl(rawUrl) {
   return '';
 }
 
-function normalizeAvatarSelection(avatar, avatarUrl, roleOverride) {
+function normalizeAvatarSelection(avatar, avatarUrl) {
   const upper = String(avatar || 'TK').toUpperCase();
-  if (upper === 'STAFF' && !canUseStaffAvatar(roleOverride)) {
-    return avatarUrl ? 'CUSTOM' : 'TK';
-  }
-  const allowed = [...AVATAR_POOL, 'STAFF', 'CUSTOM'];
-  return allowed.includes(upper) ? upper : 'TK';
+  const allowed = [...AVATAR_POOL, 'CUSTOM'];
+  if (allowed.includes(upper)) return upper;
+  return avatarUrl ? 'CUSTOM' : 'TK';
 }
 
 function syncAvatarRoleOptions() {
   const select = $('profileAvatarSelect');
   if (!select) return;
   const staffOption = select.querySelector('option[value="STAFF"]');
-  const allowed = canUseStaffAvatar();
   if (staffOption) {
-    staffOption.hidden = !allowed;
-    staffOption.disabled = !allowed;
+    staffOption.hidden = false;
+    staffOption.disabled = false;
   }
 }
 
-function applyAvatarVisual(el, avatar, avatarUrl, roleOverride) {
+function applyAvatarVisual(el, avatar, avatarUrl) {
   if (!el) return;
   const safeUrl = isSafeAvatarUrl(avatarUrl);
-  const chosen = normalizeAvatarSelection(avatar, safeUrl, roleOverride);
+  const chosen = normalizeAvatarSelection(avatar, safeUrl);
 
   el.dataset.avatar = chosen;
 
@@ -110,11 +105,11 @@ function updateProfileAvatarInputsVisibility() {
   const wrap = $('profileAvatarUrlWrap');
   if (!select || !wrap) return;
   const val = String(select.value || 'TK').toUpperCase();
-  wrap.classList.toggle('hidden', !['TK', 'TRUCK', 'CUSTOM'].includes(val));
+  wrap.classList.toggle('hidden', !['TK', 'TRUCK', 'STAFF', 'CUSTOM'].includes(val));
 }
 
 function pickRandomKapibaraAvatar() {
-  const pool = canUseStaffAvatar() ? [...AVATAR_POOL, 'STAFF'] : AVATAR_POOL;
+  const pool = [...AVATAR_POOL];
   const current = String($('profileAvatarSelect')?.value || '').toUpperCase();
   const candidates = pool.filter((x) => x !== current);
   return candidates[Math.floor(Math.random() * candidates.length)] || 'TK';
@@ -134,6 +129,14 @@ function loadProfilePrefs() {
   }
 }
 
+function hasSavedLocalProfilePrefs() {
+  try {
+    return Boolean(localStorage.getItem(PROFILE_PREFS_KEY));
+  } catch {
+    return false;
+  }
+}
+
 function saveProfilePrefs(prefs) {
   localStorage.setItem(PROFILE_PREFS_KEY, JSON.stringify({
     displayName: String(prefs?.displayName || '').trim(),
@@ -141,6 +144,23 @@ function saveProfilePrefs(prefs) {
     avatarUrl: String(prefs?.avatarUrl || '').trim(),
     compactTables: Boolean(prefs?.compactTables)
   }));
+}
+
+function hydrateLocalProfileFromServer(serverProfile) {
+  if (!serverProfile || typeof serverProfile !== 'object') return;
+  if (hasSavedLocalProfilePrefs()) return;
+  const hasAny = Boolean(
+    String(serverProfile.displayName || '').trim() ||
+    String(serverProfile.avatarUrl || '').trim() ||
+    (String(serverProfile.avatar || '').trim() && String(serverProfile.avatar).toUpperCase() !== 'TK')
+  );
+  if (!hasAny) return;
+  saveProfilePrefs({
+    displayName: serverProfile.displayName || '',
+    avatar: serverProfile.avatar || 'TK',
+    avatarUrl: serverProfile.avatarUrl || '',
+    compactTables: Boolean(serverProfile.compactTables)
+  });
 }
 
 function applyProfilePrefsToDom() {
@@ -239,15 +259,26 @@ $('profileAvatarUrl')?.addEventListener('input', () => {
 $('btnProfileRandomAvatar')?.addEventListener('click', () => {
   const next = pickRandomKapibaraAvatar();
   if ($('profileAvatarSelect')) $('profileAvatarSelect').value = next;
-  if ($('profileAvatarUrl') && !['TK', 'TRUCK', 'CUSTOM'].includes(next)) {
+  if ($('profileAvatarUrl') && !['TK', 'TRUCK', 'STAFF', 'CUSTOM'].includes(next)) {
     $('profileAvatarUrl').value = '';
   }
   updateProfileAvatarInputsVisibility();
   applyAvatarVisual($('profileModalAvatar'), next, $('profileAvatarUrl')?.value || '');
 });
 
-$('btnProfileReset')?.addEventListener('click', () => {
-  saveProfilePrefs({ displayName: '', avatar: 'TK', avatarUrl: '', compactTables: false });
+$('btnProfileReset')?.addEventListener('click', async () => {
+  const resetPrefs = { displayName: '', avatar: 'TK', avatarUrl: '', compactTables: false };
+  saveProfilePrefs(resetPrefs);
+  if (state.user) {
+    await fetch('/api/auth/profile', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(resetPrefs)
+    }).catch(() => null);
+    await loadStaff();
+    renderSessionsTrigger();
+  }
   openProfileModal();
   if ($('profileMsg')) $('profileMsg').textContent = 'Preferencias restablecidas.';
 });
@@ -700,11 +731,12 @@ function renderSessionsModal() {
       const lastSeen = getUserLastSeen(u);
       const isSelf = String(u.username || '').toLowerCase() === String(state.user?.username || '').toLowerCase();
       const localPrefs = isSelf ? loadProfilePrefs() : null;
+      const serverProfile = u.profile && typeof u.profile === 'object' ? u.profile : {};
 
       const profile = {
-        displayName: localPrefs?.displayName || u.profile?.displayName || u.name || u.username,
-        avatar: localPrefs?.avatar || u.profile?.avatar || u.avatar || 'TK',
-        avatarUrl: localPrefs?.avatarUrl || u.profile?.avatarUrl || u.avatarUrl || ''
+        displayName: localPrefs?.displayName || serverProfile.displayName || u.name || u.username,
+        avatar: localPrefs?.avatar || serverProfile.avatar || u.avatar || 'TK',
+        avatarUrl: localPrefs?.avatarUrl || serverProfile.avatarUrl || u.avatarUrl || ''
       };
 
       const row = document.createElement('div');
@@ -716,7 +748,7 @@ function renderSessionsModal() {
       const avatarEl = document.createElement('span');
       avatarEl.className = `profile-avatar ${online ? 'online-pill-avatar' : ''}`;
       avatarEl.textContent = (u.username || 'TK').slice(0, 2).toUpperCase();
-      applyAvatarVisual(avatarEl, profile.avatar, profile.avatarUrl, u.role);
+      applyAvatarVisual(avatarEl, profile.avatar, profile.avatarUrl);
 
       const info = document.createElement('div');
       info.innerHTML = `
@@ -1474,6 +1506,9 @@ function renderAdminSubtab() {
 async function refreshAll() {
   const me = await (await fetch('/api/auth/me', { credentials: 'include' })).json();
   state.user = me.authenticated ? me.user : null;
+  if (state.user?.profile) {
+    hydrateLocalProfileFromServer(state.user.profile);
+  }
   const staff = canAccessStaffActions();
 
   const tripsRes = await fetch(`/api/trips?mode=${encodeURIComponent(state.mode)}`);

@@ -3,26 +3,29 @@ import { readStore, writeStore } from '../../lib/store.js';
 
 const ROLES = new Set(['OWNER', 'ADMIN', 'MODERADOR', 'USUARIO']);
 
+const STAFF_ROLES = new Set(['OWNER', 'ADMIN', 'MODERADOR']);
+
 function sanitizeUser(u) {
   const { passwordHash, ...rest } = u;
+  const roleUpper = String(rest.role || '').toUpperCase();
+  const hasSavedProfile = Boolean(rest.profile && typeof rest.profile === 'object');
+  const savedAvatar = String(rest.profile?.avatar || '').trim().toUpperCase();
+  const savedUrl = String(rest.profile?.avatarUrl || '').trim();
+
+  const defaultAvatar = (!hasSavedProfile || (!savedUrl && (!savedAvatar || savedAvatar === 'TK'))) && STAFF_ROLES.has(roleUpper)
+    ? 'STAFF'
+    : (savedAvatar || 'TK');
+
   return {
     ...rest,
-    profile: rest.profile && typeof rest.profile === 'object'
-      ? {
-          displayName: String(rest.profile.displayName || '').trim(),
-          avatar: String(rest.profile.avatar || 'TK').trim().toUpperCase(),
-          avatarUrl: String(rest.profile.avatarUrl || '').trim(),
-          compactTables: Boolean(rest.profile.compactTables)
-        }
-      : {
-          displayName: '',
-          avatar: 'TK',
-          avatarUrl: '',
-          compactTables: false
-        }
+    profile: {
+      displayName: String(rest.profile?.displayName || '').trim(),
+      avatar: defaultAvatar,
+      avatarUrl: savedUrl,
+      compactTables: Boolean(rest.profile?.compactTables)
+    }
   };
 }
-
 export default async function handler(req, res) {
   if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
     return res.status(405).json({ error: 'Método no permitido' });
