@@ -14,7 +14,7 @@
   --avatar-truck-url: url("./Avatar/camion.png");
   --avatar-radar-url: url("./Avatar/ceibo.jpg");
   --avatar-euro-url: url("./Avatar/euro.png");
-  --avatar-rutas-url: url("./Avatar/rutasargentina.png");
+--avatar-camionero-url: url("./Avatar/camionero.png");
   --avatar-staff-url: url("./Avatar/carpincho.png");
   --avatar-custom-url: none;
 }
@@ -129,7 +129,7 @@ main.container {
   color: transparent;
 }
 
-.profile-avatar[data-avatar="RUTASARGENTINA"] {
+.profile-avatar[data-avatar="CAMIONERO"] {
   background-image: var(--avatar-rutas-url);
   border-color: #94a3b8;
   color: transparent;

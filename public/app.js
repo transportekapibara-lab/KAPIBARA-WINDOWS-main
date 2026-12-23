@@ -26,8 +26,8 @@ const DEFAULT_TB_OVERRIDES = {
   iluciano: '566595'
 };
 
-const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA'];
-const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA', 'STAFF']);
+const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO'];
+const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF']);
 const STAFF_AVATAR_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
 
 function sanitizeUrlCredentials() {
