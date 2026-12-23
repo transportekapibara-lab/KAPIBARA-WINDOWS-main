@@ -181,7 +181,7 @@ body.compact-tables td {
 }
 
 .actions, .tabs, .filters, .auth-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; text-align: center;  }
 .kpi small { color: var(--muted); display: block; font-size: 0.75rem; text-decoration-line: underline; }
 .kpi strong { font-size: 1.6rem; margin-top: 6px; display: block; }
 
