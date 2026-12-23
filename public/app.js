@@ -26,7 +26,8 @@ const DEFAULT_TB_OVERRIDES = {
   iluciano: '566595'
 };
 
-const usePhotoByDefault = ['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA', 'STAFF'].includes(chosen);
+const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA'];
+const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA', 'STAFF']);
 const STAFF_AVATAR_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
 
 function sanitizeUrlCredentials() {
@@ -92,13 +93,13 @@ function applyAvatarVisual(el, avatar, avatarUrl) {
     TK: 'TK',
     TRUCK: '🚛',
     RADAR: '📡',
-    NIGHT: '🌙',
-    HEAVY: '⚙️',
+    EURO: '🇪🇺',
+    RUTASARGENTINA: '🇦🇷',
     STAFF: '★',
     CUSTOM: 'URL'
   };
 
-  const usePhotoByDefault = chosen === 'TK' || chosen === 'TRUCK';
+  const usePhotoByDefault = PHOTO_AVATARS.has(chosen);
   el.classList.toggle('has-photo', usePhotoByDefault);
   el.textContent = usePhotoByDefault ? '' : (labels[chosen] || 'TK');
 }
@@ -114,7 +115,7 @@ function updateProfileAvatarInputsVisibility() {
 function pickRandomKapibaraAvatar() {
   const pool = canUseStaffAvatar() ? [...AVATAR_POOL, 'STAFF'] : AVATAR_POOL;
   const current = String($('profileAvatarSelect')?.value || '').toUpperCase();
-  const candidates = pool.filter(x => x !== current);
+  const candidates = pool.filter((x) => x !== current);
   return candidates[Math.floor(Math.random() * candidates.length)] || 'TK';
 }
 
@@ -358,20 +359,20 @@ function saveTbOverrides(map) {
 function loadDeletedDrivers() {
   try {
     const raw = JSON.parse(localStorage.getItem(DELETED_DRIVERS_KEY) || '[]');
-    return Array.isArray(raw) ? raw.map(n => String(n).trim().toLowerCase()).filter(Boolean) : [];
+    return Array.isArray(raw) ? raw.map((n) => String(n).trim().toLowerCase()).filter(Boolean) : [];
   } catch {
     return [];
   }
 }
 
 function saveDeletedDrivers(list) {
-  const unique = [...new Set(list.map(n => String(n).trim().toLowerCase()).filter(Boolean))];
+  const unique = [...new Set(list.map((n) => String(n).trim().toLowerCase()).filter(Boolean))];
   localStorage.setItem(DELETED_DRIVERS_KEY, JSON.stringify(unique));
 }
 
 function getActiveDrivers() {
   const deleted = new Set(loadDeletedDrivers());
-  return (state.drivers || []).filter(d => !deleted.has(String(d.name || '').trim().toLowerCase()));
+  return (state.drivers || []).filter((d) => !deleted.has(String(d.name || '').trim().toLowerCase()));
 }
 
 function resolveTrucksbookId(driver) {
@@ -616,8 +617,8 @@ function renderHeaderAndAuth() {
   document.querySelector('.tab[data-tab="fleet"]')?.classList.toggle('hidden', !state.user);
   $('publicNotice')?.classList.toggle('hidden', Boolean(state.user));
   $('loginCard')?.classList.toggle('hidden', Boolean(state.user));
-  document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !admin));
-  ['bans', 'audit', 'backups'].forEach(sub => {
+  document.querySelectorAll('.admin-only').forEach((el) => el.classList.toggle('hidden', !admin));
+  ['bans', 'audit', 'backups'].forEach((sub) => {
     const btn = document.querySelector(`.subtab[data-subtab="${sub}"]`);
     if (btn) btn.classList.toggle('hidden', !admin);
   });
@@ -658,7 +659,7 @@ function renderHeaderAndAuth() {
   $('driverTelemetryWorkspace')?.classList.toggle('hidden', !showDriverTelemetry);
   $('mainTableCard')?.classList.toggle('hidden', showAdminWs || showFleet || showDriverTelemetry || (state.tab === 'drivers' && state.driverSection !== 'truckbook'));
   document.querySelector('.filters')?.classList.toggle('hidden', showAdminWs || showFleet || showDriverTelemetry);
-  document.querySelectorAll('[data-driver-section]').forEach(btn => {
+  document.querySelectorAll('[data-driver-section]').forEach((btn) => {
     const active = btn.dataset.driverSection === state.driverSection;
     btn.classList.toggle('active', active);
     btn.classList.toggle('btn-info', active);
@@ -801,13 +802,13 @@ function renderMainTable() {
 
   const deletedSet = new Set(loadDeletedDrivers());
   const activeDrivers = getActiveDrivers();
-  const activeTrips = (state.trips || []).filter(t => !deletedSet.has(String(t.driver || '').trim().toLowerCase()));
-  const bannedNames = new Set((state.banned || []).map(b => String(b?.name || b || '').trim().toLowerCase()));
+  const activeTrips = (state.trips || []).filter((t) => !deletedSet.has(String(t.driver || '').trim().toLowerCase()));
+  const bannedNames = new Set((state.banned || []).map((b) => String(b?.name || b || '').trim().toLowerCase()));
 
   if (state.tab === 'trips') {
     thead.innerHTML = '<th>CONDUCTOR</th><th>ORIGEN</th><th>DESTINO</th><th>KM</th><th>VEL. MÁX</th><th>FECHA</th>';
-    const rows = activeTrips.filter(t => `${t.driver} ${t.origin} ${t.destination}`.toLowerCase().includes(q));
-    tbody.innerHTML = rows.map(t => `
+    const rows = activeTrips.filter((t) => `${t.driver} ${t.origin} ${t.destination}`.toLowerCase().includes(q));
+    tbody.innerHTML = rows.map((t) => `
       <tr>
         <td><strong>${t.driver}</strong></td>
         <td>${t.origin}</td>
@@ -840,7 +841,7 @@ function renderMainTable() {
     `;
 
     let ranked = [...activeDrivers].sort(compareRankingDrivers);
-    if (q) ranked = ranked.filter(d => `${d.name} ${d.lastRoute}`.toLowerCase().includes(q));
+    if (q) ranked = ranked.filter((d) => `${d.name} ${d.lastRoute}`.toLowerCase().includes(q));
 
     tbody.innerHTML = ranked.map((d, idx) => {
       const pos = idx + 1;
@@ -881,7 +882,7 @@ function renderMainTable() {
       `;
     }).join('');
 
-    thead.querySelectorAll('th[data-sort]').forEach(th => {
+    thead.querySelectorAll('th[data-sort]').forEach((th) => {
       th.addEventListener('click', () => {
         const key = th.dataset.sort;
         if (state.rankingSortBy === key) {
@@ -899,12 +900,12 @@ function renderMainTable() {
 
   thead.innerHTML = `<th>CONDUCTOR</th><th>ESTADO</th><th>PERFIL TRUCKSBOOK</th><th>VIAJES</th><th>KM TOTAL</th><th>ÚLTIMA RUTA</th><th>${getIdleColumnLabel()}</th>`;
   let list = state.tab === 'banned' ? state.banned : activeDrivers;
-  if (q) list = list.filter(d => `${d.name} ${d.lastRoute}`.toLowerCase().includes(q));
+  if (q) list = list.filter((d) => `${d.name} ${d.lastRoute}`.toLowerCase().includes(q));
 
   const currentMode = String(state.mode || 'ALL').toUpperCase();
   const isRaceDriversView = state.tab === 'drivers' && (currentMode === 'RACE' || currentMode === 'CARRERA');
 
-  tbody.innerHTML = list.map(d => {
+  tbody.innerHTML = list.map((d) => {
     const isBanned = state.tab === 'banned' || Boolean(d.banned) || bannedNames.has(String(d.name || '').trim().toLowerCase());
     if (isBanned) {
       return `
@@ -968,14 +969,14 @@ function renderAdminSubtab() {
     const deletedList = loadDeletedDrivers();
     const activeDrivers = getActiveDrivers();
     const bulkSeed = activeDrivers
-      .map(d => `${d.name}:${resolveTrucksbookId(d)}`)
+      .map((d) => `${d.name}:${resolveTrucksbookId(d)}`)
       .join('\n');
 
     const restoredSection = deletedList.length
       ? `
         <div class="auth-row" style="margin-top:14px;flex-wrap:wrap;gap:8px;align-items:center;">
           <span class="muted">Eliminados de la base (${deletedList.length}):</span>
-          ${deletedList.map(nameKey => `
+          ${deletedList.map((nameKey) => `
             <button class="btn btn-secondary" type="button" data-restore-driver="${nameKey}">Restaurar ${nameKey}</button>
           `).join('')}
         </div>
@@ -1008,7 +1009,7 @@ function renderAdminSubtab() {
           </tr>
         </thead>
         <tbody>
-          ${activeDrivers.map(d => {
+          ${activeDrivers.map((d) => {
             const key = String(d.name || '').trim().toLowerCase();
             const currentId = resolveTrucksbookId(d);
             return `
@@ -1056,7 +1057,7 @@ function renderAdminSubtab() {
       <table>
         <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>
-          ${state.staff.map(u => `
+          ${state.staff.map((u) => `
             <tr>
               <td><code>${u.username}</code></td>
               <td>${u.name}</td>
@@ -1104,7 +1105,7 @@ function renderAdminSubtab() {
 
   if (state.subtab === 'bans') {
     const activeDrivers = getActiveDrivers();
-    box.innerHTML = activeDrivers.map(d => `
+    box.innerHTML = activeDrivers.map((d) => `
       <div class="auth-row" style="margin-bottom:8px">
         <span><strong>${d.name}</strong> (${d.banned ? 'Baneado' : 'Limpio'})</span>
         <button class="btn btn-danger" type="button" data-ban-driver="${d.name}">${d.banned ? 'Quitar ban' : 'Banear'}</button>
@@ -1114,7 +1115,7 @@ function renderAdminSubtab() {
   }
 
   if (state.subtab === 'audit') {
-    box.innerHTML = `<ul>${state.auditLogs.map(l => `
+    box.innerHTML = `<ul>${state.auditLogs.map((l) => `
       <li><code>${formatAuditDate(l.at)}</code> · <strong>${l.actor}</strong> · ${l.action}${l.detail ? ` · <span class="muted">${l.detail}</span>` : ''}</li>
     `).join('')}</ul>`;
     return;
@@ -1163,13 +1164,13 @@ function renderAdminSubtab() {
   const activeDrivers = getActiveDrivers();
   const overrides = loadTbOverrides();
   const deletedDrivers = loadDeletedDrivers();
-  const bannedCount = activeDrivers.filter(d => d.banned).length;
+  const bannedCount = activeDrivers.filter((d) => d.banned).length;
   const overridesCount = Object.keys(overrides).length;
   const roleUpper = String(state.user.role || '').toUpperCase();
   const roleLabel = roleUpper === 'OWNER' ? 'ADMIN / CREADOR' : state.user.role;
 
   const bansRowsHtml = activeDrivers.length
-    ? activeDrivers.map(d => `
+    ? activeDrivers.map((d) => `
       <div class="auth-row" style="margin-bottom:8px;justify-content:space-between;align-items:center;padding:8px 10px;background:#070e1a;border:1px solid var(--border);border-radius:8px;">
         <span><strong>${d.name}</strong> <span class="muted">(${d.banned ? 'Baneado' : 'Limpio'})</span></span>
         <button class="btn btn-danger" type="button" data-ban-driver="${d.name}">${d.banned ? 'Quitar ban' : 'Banear'}</button>
@@ -1178,7 +1179,7 @@ function renderAdminSubtab() {
     : '<p class="muted">No hay conductores activos.</p>';
 
   const auditRowsHtml = state.auditLogs.length
-    ? `<ul style="margin:0;padding-left:18px;display:grid;gap:6px;max-height:260px;overflow:auto;">${state.auditLogs.map(l => `
+    ? `<ul style="margin:0;padding-left:18px;display:grid;gap:6px;max-height:260px;overflow:auto;">${state.auditLogs.map((l) => `
       <li><code>${formatAuditDate(l.at)}</code> · <strong>${l.actor}</strong> · ${l.action}${l.detail ? ` · <span class="muted">${l.detail}</span>` : ''}</li>
     `).join('')}</ul>`
     : '<p class="muted">Sin registros de auditoría todavía.</p>';
@@ -1297,8 +1298,8 @@ async function refreshAll() {
       state.allTrips = data.trips || [];
     } else if (!state.allTrips.length) {
       fetch('/api/trips?mode=ALL')
-        .then(r => (r.ok ? r.json() : null))
-        .then(allData => {
+        .then((r) => (r.ok ? r.json() : null))
+        .then((allData) => {
           if (allData?.trips) {
             state.allTrips = allData.trips;
             renderMainTable();
@@ -1410,7 +1411,7 @@ $('btnLogout')?.addEventListener('click', async () => {
 
 $('btnAdminPanel')?.addEventListener('click', () => {
   state.tab = 'admin';
-  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
   renderHeaderAndAuth();
   renderAdminSubtab();
 });
@@ -1488,16 +1489,16 @@ $('csvInput')?.addEventListener('change', async (e) => {
   }
 });
 
-document.querySelectorAll('[data-driver-section]').forEach(btn => {
+document.querySelectorAll('[data-driver-section]').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.driverSection = btn.dataset.driverSection === 'telemetry' ? 'telemetry' : 'truckbook';
     renderHeaderAndAuth();
   });
 });
 
-document.querySelectorAll('.tab').forEach(btn => {
+document.querySelectorAll('.tab').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach((t) => t.classList.remove('active'));
     btn.classList.add('active');
     state.tab = btn.dataset.tab;
     renderHeaderAndAuth();
@@ -1506,18 +1507,18 @@ document.querySelectorAll('.tab').forEach(btn => {
   });
 });
 
-document.querySelectorAll('.subtab').forEach(btn => {
+document.querySelectorAll('.subtab').forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.subtab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.subtab').forEach((t) => t.classList.remove('active'));
     btn.classList.add('active');
     state.subtab = btn.dataset.subtab;
     renderAdminSubtab();
   });
 });
 
-document.querySelectorAll('.chip').forEach(btn => {
+document.querySelectorAll('.chip').forEach((btn) => {
   btn.addEventListener('click', async () => {
-    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.chip').forEach((c) => c.classList.remove('active'));
     btn.classList.add('active');
     state.mode = btn.dataset.mode;
     await refreshAll();
@@ -1569,7 +1570,7 @@ document.addEventListener('click', async (e) => {
 
   if (target.dataset.restoreDriver) {
     const nameKey = String(target.dataset.restoreDriver || '').trim().toLowerCase();
-    const deleted = loadDeletedDrivers().filter(n => n !== nameKey);
+    const deleted = loadDeletedDrivers().filter((n) => n !== nameKey);
     saveDeletedDrivers(deleted);
 
     await fetch('/api/admin/action', {
@@ -1664,7 +1665,7 @@ document.addEventListener('click', async (e) => {
   if (target.dataset.openSubtab) {
     const nextSub = target.dataset.openSubtab;
     state.subtab = nextSub;
-    document.querySelectorAll('.subtab').forEach(t => t.classList.toggle('active', t.dataset.subtab === nextSub));
+    document.querySelectorAll('.subtab').forEach((t) => t.classList.toggle('active', t.dataset.subtab === nextSub));
     renderAdminSubtab();
     return;
   }
@@ -1701,7 +1702,7 @@ document.addEventListener('click', async (e) => {
       return;
     }
     const key = target.dataset.editStaff;
-    const user = state.staff.find(u => String(u.id) === key || u.username === key);
+    const user = state.staff.find((u) => String(u.id) === key || u.username === key);
     if (user) openStaffModal(user);
   }
 });
