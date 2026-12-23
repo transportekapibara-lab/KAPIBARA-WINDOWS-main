@@ -5,7 +5,22 @@ const ROLES = new Set(['OWNER', 'ADMIN', 'MODERADOR', 'USUARIO']);
 
 function sanitizeUser(u) {
   const { passwordHash, ...rest } = u;
-  return rest;
+  return {
+    ...rest,
+    profile: rest.profile && typeof rest.profile === 'object'
+      ? {
+          displayName: String(rest.profile.displayName || '').trim(),
+          avatar: String(rest.profile.avatar || 'TK').trim().toUpperCase(),
+          avatarUrl: String(rest.profile.avatarUrl || '').trim(),
+          compactTables: Boolean(rest.profile.compactTables)
+        }
+      : {
+          displayName: '',
+          avatar: 'TK',
+          avatarUrl: '',
+          compactTables: false
+        }
+  };
 }
 
 export default async function handler(req, res) {

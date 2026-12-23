@@ -330,7 +330,7 @@ $('profileChangePassForm')?.addEventListener('submit', async (e) => {
   }
 });
 
-$('profileForm')?.addEventListener('submit', (e) => {
+$('profileForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.currentTarget;
   const displayName = String(form.elements.namedItem('displayName')?.value || '').trim();
@@ -339,8 +339,34 @@ $('profileForm')?.addEventListener('submit', (e) => {
   const avatar = normalizeAvatarSelection($('profileAvatarSelect')?.value, avatarUrl);
   const compactTables = Boolean(form.elements.namedItem('compactTables')?.checked);
 
-  saveProfilePrefs({ displayName, avatar, avatarUrl, compactTables });
+  const payload = { displayName, avatar, avatarUrl, compactTables };
+  saveProfilePrefs(payload);
   applyProfilePrefsToDom();
+
+  if (state.user) {
+    try {
+      const res = await fetch('/api/auth/profile', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if ($('profileMsg')) $('profileMsg').textContent = data.error || 'Guardado local, pero falló en servidor.';
+        return;
+      }
+      await loadStaff();
+      renderSessionsTrigger();
+      if ($('sessionsModal')?.open) renderSessionsModal();
+      if ($('profileMsg')) $('profileMsg').textContent = 'Perfil guardado en tu cuenta.';
+      return;
+    } catch {
+      if ($('profileMsg')) $('profileMsg').textContent = 'Guardado local (sin conexión con el servidor).';
+      return;
+    }
+  }
+
   if ($('sessionsModal')?.open) renderSessionsModal();
   if ($('profileMsg')) $('profileMsg').textContent = 'Perfil guardado en este navegador.';
 });
