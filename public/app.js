@@ -40,8 +40,8 @@ function sanitizeUrlCredentials() {
   }
 }
 
-function canUseStaffAvatar() {
-  const role = String(state.user?.role || '').toUpperCase();
+function canUseStaffAvatar(roleOverride) {
+  const role = String(roleOverride ?? state.user?.role ?? '').toUpperCase();
   return STAFF_AVATAR_ROLES.includes(role);
 }
 
@@ -52,9 +52,9 @@ function isSafeAvatarUrl(rawUrl) {
   return '';
 }
 
-function normalizeAvatarSelection(avatar, avatarUrl) {
+function normalizeAvatarSelection(avatar, avatarUrl, roleOverride) {
   const upper = String(avatar || 'TK').toUpperCase();
-  if (upper === 'STAFF' && !canUseStaffAvatar()) {
+  if (upper === 'STAFF' && !canUseStaffAvatar(roleOverride)) {
     return avatarUrl ? 'CUSTOM' : 'TK';
   }
   const allowed = [...AVATAR_POOL, 'STAFF', 'CUSTOM'];
@@ -72,10 +72,10 @@ function syncAvatarRoleOptions() {
   }
 }
 
-function applyAvatarVisual(el, avatar, avatarUrl) {
+function applyAvatarVisual(el, avatar, avatarUrl, roleOverride) {
   if (!el) return;
   const safeUrl = isSafeAvatarUrl(avatarUrl);
-  const chosen = normalizeAvatarSelection(avatar, safeUrl);
+  const chosen = normalizeAvatarSelection(avatar, safeUrl, roleOverride);
 
   el.dataset.avatar = chosen;
 
@@ -341,6 +341,7 @@ $('profileForm')?.addEventListener('submit', (e) => {
 
   saveProfilePrefs({ displayName, avatar, avatarUrl, compactTables });
   applyProfilePrefsToDom();
+  if ($('sessionsModal')?.open) renderSessionsModal();
   if ($('profileMsg')) $('profileMsg').textContent = 'Perfil guardado en este navegador.';
 });
 
@@ -645,45 +646,76 @@ function renderSessionsModal() {
   const onlineUsers = users.filter(isUserOnline);
   const offlineUsers = users.filter((u) => !isUserOnline(u));
 
-  const renderGroup = (list, emptyText) => {
-    if (!list.length) return `<p class="muted">${emptyText}</p>`;
-    return `
-      <div class="session-card-list">
-        ${list.map((u) => {
-          const online = isUserOnline(u);
-          const lastSeen = getUserLastSeen(u);
-          return `
-            <div class="session-row">
-              <div class="session-user-meta">
-                <span class="profile-avatar ${online ? 'online-pill-avatar' : ''}" data-avatar="TK">${(u.username || 'TK').slice(0, 2).toUpperCase()}</span>
-                <div>
-                  <div><strong>${u.name || u.username}</strong> <span class="muted">@${u.username}</span></div>
-                  <div class="amber" style="font-size:0.78rem;">${u.role || 'USUARIO'}</div>
-                </div>
-              </div>
-              <div class="session-right">
-                <span class="pill ${online ? 'pill-active' : 'pill-inactive'}">${online ? 'En línea' : 'Desconectado'}</span>
-                <span class="muted" style="font-size:0.78rem;">${formatAuditDate(lastSeen)}</span>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-  };
-
   body.innerHTML = `
     <div class="sessions-grid">
       <section class="sessions-section">
         <h4>En línea (${onlineUsers.length})</h4>
-        ${renderGroup(onlineUsers, 'Nadie en línea en este momento.')}
+        <div class="sessions-online-list"></div>
       </section>
       <section class="sessions-section">
         <h4>Desconectados (${offlineUsers.length})</h4>
-        ${renderGroup(offlineUsers, 'No hay usuarios desconectados.')}
+        <div class="sessions-offline-list"></div>
       </section>
     </div>
   `;
+
+  const renderGroup = (list, emptyText, container) => {
+    if (!container) return;
+    if (!list.length) {
+      container.innerHTML = `<p class="muted">${emptyText}</p>`;
+      return;
+    }
+
+    const cardList = document.createElement('div');
+    cardList.className = 'session-card-list';
+
+    for (const u of list) {
+      const online = isUserOnline(u);
+      const lastSeen = getUserLastSeen(u);
+      const isSelf = String(u.username || '').toLowerCase() === String(state.user?.username || '').toLowerCase();
+      const localPrefs = isSelf ? loadProfilePrefs() : null;
+
+      const profile = {
+        displayName: localPrefs?.displayName || u.profile?.displayName || u.name || u.username,
+        avatar: localPrefs?.avatar || u.profile?.avatar || u.avatar || 'TK',
+        avatarUrl: localPrefs?.avatarUrl || u.profile?.avatarUrl || u.avatarUrl || ''
+      };
+
+      const row = document.createElement('div');
+      row.className = 'session-row';
+
+      const meta = document.createElement('div');
+      meta.className = 'session-user-meta';
+
+      const avatarEl = document.createElement('span');
+      avatarEl.className = `profile-avatar ${online ? 'online-pill-avatar' : ''}`;
+      avatarEl.textContent = (u.username || 'TK').slice(0, 2).toUpperCase();
+      applyAvatarVisual(avatarEl, profile.avatar, profile.avatarUrl, u.role);
+
+      const info = document.createElement('div');
+      info.innerHTML = `
+        <div><strong>${profile.displayName}</strong> <span class="muted">@${u.username}</span></div>
+        <div class="amber" style="font-size:0.78rem;">${u.role || 'USUARIO'}</div>
+      `;
+
+      meta.append(avatarEl, info);
+
+      const right = document.createElement('div');
+      right.className = 'session-right';
+      right.innerHTML = `
+        <span class="pill ${online ? 'pill-active' : 'pill-inactive'}">${online ? 'En línea' : 'Desconectado'}</span>
+        <span class="muted" style="font-size:0.78rem;">${formatAuditDate(lastSeen)}</span>
+      `;
+
+      row.append(meta, right);
+      cardList.appendChild(row);
+    }
+
+    container.appendChild(cardList);
+  };
+
+  renderGroup(onlineUsers, 'Nadie en línea en este momento.', body.querySelector('.sessions-online-list'));
+  renderGroup(offlineUsers, 'No hay usuarios desconectados.', body.querySelector('.sessions-offline-list'));
 }
 
 $('btnOnlineUsers')?.addEventListener('click', async () => {
