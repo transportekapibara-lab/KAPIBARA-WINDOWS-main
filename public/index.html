@@ -142,11 +142,15 @@
     </section>
 
     <dialog id="profileModal" class="card">
-      <h3>Mi perfil</h3>
+      <div class="profile-modal-head">
+        <h3>Mi perfil</h3>
+        <button type="button" id="btnProfileCloseTop" class="btn btn-secondary btn-sm">✕</button>
+      </div>
+
       <form id="profileForm">
         <div class="profile-summary">
           <span id="profileModalAvatar" class="profile-avatar profile-avatar-lg">TK</span>
-          <div>
+          <div class="profile-summary-copy">
             <div id="profileUsernameText" class="muted">@invitado</div>
             <span id="roleBadge" class="badge badge-muted">ROL: USUARIO KAPIBARA</span>
           </div>
@@ -170,12 +174,45 @@
           Vista compacta en tablas
         </label>
 
+        <div class="profile-quick-actions">
+          <div class="profile-section-title">Acciones rápidas</div>
+          <div class="profile-btn-grid">
+            <button type="button" id="btnProfileChangePass" class="btn btn-info">🔑 Cambiar contraseña</button>
+            <button type="button" id="btnProfileGoPanel" class="btn btn-amber hidden">⚙️ Abrir Panel</button>
+            <button type="button" id="btnProfileExportCsv" class="btn btn-secondary hidden">📤 Exportar CSV</button>
+            <a class="btn btn-secondary" href="./releases/conductor.exe" download="conductor.exe" rel="noopener noreferrer">⬇️ Actualizaciones</a>
+          </div>
+        </div>
+
+        <div id="profileDesktopBox" class="profile-quick-actions hidden">
+          <div class="profile-section-title">App de escritorio (Windows)</div>
+          <div class="profile-btn-grid">
+            <button type="button" id="btnProfileInstallTelemetry" class="btn btn-success">📡 Instalar telemetría ETS2</button>
+          </div>
+          <label class="profile-check" style="margin-top:8px;">
+            <input type="checkbox" id="profileOpenAtLogin" />
+            Abrir KAPIBARA automáticamente al iniciar Windows
+          </label>
+        </div>
+
         <p id="profileMsg" class="msg"></p>
+
         <div class="actions profile-actions">
-          <button type="button" id="btnProfileReset" class="btn btn-secondary">Restablecer</button>
           <button type="button" id="btnProfileLogout" class="btn btn-danger-outline hidden">Cerrar sesión</button>
+          <button type="button" id="btnProfileReset" class="btn btn-secondary">Restablecer</button>
           <button type="button" id="btnProfileClose" class="btn btn-secondary">Cerrar</button>
           <button type="submit" class="btn btn-success">Guardar perfil</button>
+        </div>
+      </form>
+
+      <form id="profileChangePassForm" class="profile-pass-form hidden">
+        <div class="profile-section-title">Cambiar contraseña</div>
+        <input name="currentPassword" type="password" autocomplete="current-password" placeholder="Contraseña actual" required />
+        <input name="newPassword" type="password" autocomplete="new-password" minlength="4" placeholder="Nueva contraseña (mín. 4)" required />
+        <input name="confirmPassword" type="password" autocomplete="new-password" minlength="4" placeholder="Confirmar nueva contraseña" required />
+        <div class="actions profile-actions">
+          <button type="button" id="btnProfileCancelPass" class="btn btn-secondary">Cancelar</button>
+          <button type="submit" class="btn btn-info">Actualizar clave</button>
         </div>
       </form>
     </dialog>

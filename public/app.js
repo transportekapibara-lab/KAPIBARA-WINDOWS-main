@@ -66,6 +66,37 @@ function applyProfilePrefsToDom() {
   if ($('profileUsernameText')) $('profileUsernameText').textContent = username;
   if ($('btnProfileLogout')) $('btnProfileLogout').classList.toggle('hidden', !state.user);
 }
+function isDesktopEnv() {
+  if (typeof window === 'undefined') return false;
+  if (window.kapibaraDesktop || window.__KAPIBARA_DESKTOP__) return true;
+  const host = window.location?.hostname || '';
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+async function syncProfileDesktopState() {
+  const box = $('profileDesktopBox');
+  if (!box) return;
+  if (!isDesktopEnv()) {
+    box.classList.add('hidden');
+    return;
+  }
+  try {
+    const res = await fetch('/desktop/settings', { cache: 'no-store' });
+    if (!res.ok) {
+      box.classList.add('hidden');
+      return;
+    }
+    const data = await res.json();
+    if (!data.desktop) {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    if ($('profileOpenAtLogin')) $('profileOpenAtLogin').checked = Boolean(data.openAtLogin);
+  } catch {
+    box.classList.add('hidden');
+  }
+}
 
 function openProfileModal() {
   const modal = $('profileModal');
@@ -77,339 +108,21 @@ function openProfileModal() {
   form.elements.namedItem('displayName').value = effectiveName;
   form.elements.namedItem('avatar').value = ['TK', '🚛', '📡', '⭐'].includes(prefs.avatar) ? prefs.avatar : 'TK';
   form.elements.namedItem('compactTables').checked = prefs.compactTables;
+
+  const staff = canAccessStaffActions();
+  $('btnProfileGoPanel')?.classList.toggle('hidden', !staff);
+  $('btnProfileExportCsv')?.classList.toggle('hidden', !staff);
+  $('profileChangePassForm')?.classList.add('hidden');
   if ($('profileMsg')) $('profileMsg').textContent = '';
 
   applyProfilePrefsToDom();
+  syncProfileDesktopState();
   modal.showModal();
-}
-
-function loadTbOverrides() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(TB_OVERRIDES_KEY) || '{}');
-    return { ...DEFAULT_TB_OVERRIDES, ...raw };
-  } catch {
-    return { ...DEFAULT_TB_OVERRIDES };
-  }
-}
-
-function saveTbOverrides(map) {
-  localStorage.setItem(TB_OVERRIDES_KEY, JSON.stringify(map));
-}
-
-function loadDeletedDrivers() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(DELETED_DRIVERS_KEY) || '[]');
-    return Array.isArray(raw) ? raw.map(n => String(n).trim().toLowerCase()).filter(Boolean) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveDeletedDrivers(list) {
-  const unique = [...new Set(list.map(n => String(n).trim().toLowerCase()).filter(Boolean))];
-  localStorage.setItem(DELETED_DRIVERS_KEY, JSON.stringify(unique));
-}
-
-function getActiveDrivers() {
-  const deleted = new Set(loadDeletedDrivers());
-  return (state.drivers || []).filter(d => !deleted.has(String(d.name || '').trim().toLowerCase()));
-}
-
-function resolveTrucksbookId(driver) {
-  const overrides = loadTbOverrides();
-  const key = String(driver?.name || '').trim().toLowerCase();
-  return String(overrides[key] || driver?.trucksbook || '').trim();
-}
-
-function parseBulkTbOverrides(rawText) {
-  const result = {};
-  const lines = String(rawText || '').split(/\r?\n/);
-
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const match = trimmed.match(/^(.+?)\s*[:=;,|\t]\s*([A-Za-z0-9_-]+)$/);
-    if (!match) continue;
-    const nameKey = match[1].trim().toLowerCase();
-    const tbId = match[2].trim();
-    if (nameKey && tbId) result[nameKey] = tbId;
-  }
-  return result;
-}
-
-const $ = (id) => document.getElementById(id);
-const STAFF_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
-const isAdmin = () => Boolean(state.user && STAFF_ROLES.includes(String(state.user.role || '').toUpperCase()));
-const canAccessStaffActions = () => Boolean(state.user && STAFF_ROLES.includes(String(state.user.role || '').toUpperCase()));
-const isOwner = () => Boolean(state.user && String(state.user.role || '').toUpperCase() === 'OWNER');
-const canClearTrips = () => canAccessStaffActions();
-
-function parseTripTimestamp(value) {
-  if (!value) return 0;
-  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  const raw = String(value).trim();
-  if (!raw) return 0;
-
-  const isoMatch = raw.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/);
-  if (isoMatch) {
-    const [, y, m, d, hh, mm, ss = '00'] = isoMatch;
-    const date = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
-    const valid = date.getFullYear() === Number(y) && date.getMonth() === Number(m) - 1 && date.getDate() === Number(d);
-    if (valid && !Number.isNaN(date.getTime())) return date.getTime();
-  }
-
-  const dayFirstMatch = raw.match(/^(\d{1,2})[./-](\d{1,2})[./-](\d{4})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
-  if (dayFirstMatch) {
-    const [, d, m, y, hh = '0', mm = '0', ss = '00'] = dayFirstMatch;
-    const date = new Date(Number(y), Number(m) - 1, Number(d), Number(hh), Number(mm), Number(ss));
-    const valid = date.getFullYear() === Number(y) && date.getMonth() === Number(m) - 1 && date.getDate() === Number(d);
-    if (valid && !Number.isNaN(date.getTime())) return date.getTime();
-  }
-
-  const direct = Date.parse(raw);
-  return Number.isNaN(direct) ? 0 : direct;
-}
-
-function getDriverLatestActivity(driver) {
-  const key = String(driver?.name || '').trim().toLowerCase();
-  const baseTs = parseTripTimestamp(driver?.lastTripAt);
-
-  let bestTs = baseTs;
-  let bestRoute = String(driver?.lastRoute || '').trim();
-
-  const tripPool = (state.allTrips && state.allTrips.length) ? state.allTrips : (state.trips || []);
-  for (const t of tripPool) {
-    if (String(t?.driver || '').trim().toLowerCase() !== key) continue;
-    const ts = Math.max(
-      parseTripTimestamp(t?.timestamp),
-      parseTripTimestamp(t?.createdAt),
-      parseTripTimestamp(t?.date),
-      parseTripTimestamp(t?.lastTripAt)
-    );
-    if (ts > bestTs) {
-      bestTs = ts;
-      const origin = String(t?.origin || '').trim();
-      const dest = String(t?.destination || '').trim();
-      const dateStr = String(t?.date || '').trim();
-      if (origin || dest) {
-        bestRoute = `${origin} → ${dest}${dateStr ? ` · ${dateStr}` : ''}`;
-      }
-    }
-  }
-
-  return {
-    lastTripAtMs: bestTs,
-    lastTripIso: bestTs > 0 ? new Date(bestTs).toISOString() : driver?.lastTripAt,
-    lastRoute: bestRoute || '-'
-  };
-}
-
-function getElapsedMs(lastTripIso) {
-  const ts = typeof lastTripIso === 'number' ? lastTripIso : parseTripTimestamp(lastTripIso);
-  if (!ts) return 0;
-  return Math.max(0, Date.now() - ts);
-}
-
-function formatElapsed(lastTripIso) {
-  const timestamp = typeof lastTripIso === 'number' ? lastTripIso : parseTripTimestamp(lastTripIso);
-  if (!timestamp) return 'Sin registros';
-  const diffMs = getElapsedMs(timestamp);
-  const h = Math.floor(diffMs / 36e5);
-  const d = Math.floor(h / 24);
-  return d > 0 ? `${d} d ${h % 24} h` : `${h} h`;
-}
-
-function formatAuditDate(iso) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'medium' });
-}
-
-function getAvgKm(driver) {
-  const trips = Number(driver.trips) || 0;
-  const km = Number(driver.km) || 0;
-  return trips > 0 ? km / trips : 0;
-}
-
-function isRaceTrip(trip) {
-  const mode = String(trip?.mode || trip?.type || trip?.category || '').trim().toUpperCase();
-  if (['RACE', 'CARRERA', 'COMPETITION'].includes(mode)) return true;
-  if (String(trip?.source || '').toUpperCase() === 'TELEMETRIA') return Boolean(trip?.race);
-  const speed = Number(trip?.maxSpeed ?? trip?.speed ?? 0);
-  const raceLimit = Number(state.config?.raceLimit) || 100;
-  return Number.isFinite(speed) && speed > raceLimit;
-}
-
-function getDriverLatestRaceActivity(driver) {
-  const key = String(driver?.name || '').trim().toLowerCase();
-  let bestTs = 0;
-  let bestRoute = '';
-  let bestSpeed = null;
-
-  const tripPool = (state.allTrips && state.allTrips.length) ? state.allTrips : (state.trips || []);
-  for (const t of tripPool) {
-    if (String(t?.driver || '').trim().toLowerCase() !== key) continue;
-    if (!isRaceTrip(t)) continue;
-    const ts = Math.max(
-      parseTripTimestamp(t?.timestamp),
-      parseTripTimestamp(t?.createdAt),
-      parseTripTimestamp(t?.date),
-      parseTripTimestamp(t?.lastTripAt)
-    );
-    if (ts > bestTs) {
-      bestTs = ts;
-      const rawSpeed = Number(t?.maxSpeed ?? t?.speed);
-      bestSpeed = Number.isFinite(rawSpeed) && rawSpeed > 0 ? Math.round(rawSpeed) : null;
-      const origin = String(t?.origin || '').trim();
-      const dest = String(t?.destination || '').trim();
-      const dateStr = String(t?.date || '').trim();
-      if (origin || dest) {
-        bestRoute = `${origin} → ${dest}${dateStr ? ` · ${dateStr}` : ''}`;
-      }
-    }
-  }
-
-  return {
-    lastTripAtMs: bestTs,
-    lastTripIso: bestTs > 0 ? new Date(bestTs).toISOString() : null,
-    lastRoute: bestRoute || '-',
-    maxSpeed: bestSpeed
-  };
-}
-
-function getIdleColumnLabel() {
-  const currentMode = String(state.mode || 'ALL').toUpperCase();
-  if (state.tab === 'drivers' && (currentMode === 'RACE' || currentMode === 'CARRERA')) {
-    return 'ÚLTIMO VIAJE CARRERA';
-  }
-  return 'TIEMPO SIN RUTEAR';
-}
-
-function getDriverIdleMetrics(driver) {
-  const currentMode = String(state.mode || 'ALL').toUpperCase();
-  if (state.tab === 'drivers' && (currentMode === 'RACE' || currentMode === 'CARRERA')) {
-    const raceActivity = getDriverLatestRaceActivity(driver);
-    if (raceActivity.lastTripAtMs > 0) {
-      const elapsed = formatElapsed(raceActivity.lastTripAtMs);
-      const speedPart = raceActivity.maxSpeed ? ` ${raceActivity.maxSpeed} km/h` : '';
-      return {
-        tsMs: raceActivity.lastTripAtMs,
-        elapsedMs: getElapsedMs(raceActivity.lastTripAtMs),
-        text: `Carrera${speedPart} | hace ${elapsed}`,
-        lastRoute: raceActivity.lastRoute,
-        hasRaceTrip: true
-      };
-    }
-    const fallback = getDriverLatestActivity(driver);
-    return {
-      tsMs: fallback.lastTripAtMs,
-      elapsedMs: getElapsedMs(fallback.lastTripAtMs),
-      text: 'Sin carrera (+101 km/h)',
-      lastRoute: fallback.lastRoute,
-      hasRaceTrip: false
-    };
-  }
-
-  const latest = getDriverLatestActivity(driver);
-  return {
-    tsMs: latest.lastTripAtMs,
-    elapsedMs: getElapsedMs(latest.lastTripAtMs),
-    text: formatElapsed(latest.lastTripAtMs),
-    lastRoute: latest.lastRoute,
-    hasRaceTrip: false
-  };
-}
-
-function compareRankingDrivers(a, b) {
-  const dir = state.rankingSortDir === 'asc' ? 1 : -1;
-  let diff = 0;
-
-  switch (state.rankingSortBy) {
-    case 'trips':
-      diff = (Number(a.trips) || 0) - (Number(b.trips) || 0);
-      if (diff === 0) diff = (Number(a.km) || 0) - (Number(b.km) || 0);
-      break;
-    case 'avgKm':
-      diff = getAvgKm(a) - getAvgKm(b);
-      if (diff === 0) diff = (Number(a.km) || 0) - (Number(b.km) || 0);
-      break;
-    case 'idle':
-      diff = getDriverIdleMetrics(a).elapsedMs - getDriverIdleMetrics(b).elapsedMs;
-      if (diff === 0) diff = (Number(b.km) || 0) - (Number(a.km) || 0);
-      break;
-    case 'km':
-    default:
-      diff = (Number(a.km) || 0) - (Number(b.km) || 0);
-      if (diff === 0) diff = (Number(a.trips) || 0) - (Number(b.trips) || 0);
-      break;
-  }
-
-  return diff * dir;
-}
-
-function renderHeaderAndAuth() {
-  document.body.classList.toggle('auth-logged-out', !state.user);
-  const admin = isAdmin();
-  const owner = isOwner();
-  const staff = canAccessStaffActions();
-
-  $('adminActions')?.classList.toggle('hidden', !staff);
-  document.querySelector('.tab[data-tab="fleet"]')?.classList.toggle('hidden', !state.user);
-  $('publicNotice')?.classList.toggle('hidden', Boolean(state.user));
-  $('loginCard')?.classList.toggle('hidden', Boolean(state.user));
-  document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !admin));
-  ['bans', 'audit', 'backups'].forEach(sub => {
-    const btn = document.querySelector(`.subtab[data-subtab="${sub}"]`);
-    if (btn) btn.classList.toggle('hidden', !admin);
-  });
-  document.querySelector('.subtab[data-subtab="staff"]')?.classList.toggle('hidden', !staff);
-  document.querySelector('.subtab[data-subtab="config"]')?.classList.toggle('hidden', !owner);
-
-  const badge = $('roleBadge');
-  if (badge) {
-    if (state.user) {
-      const role = String(state.user.role || '').toUpperCase();
-      const label = role === 'OWNER' ? 'ADMIN / CREADOR' : role;
-      badge.textContent = `ROL: ${label}`;
-      badge.className = role === 'OWNER'
-        ? 'badge badge-owner'
-        : role === 'MODERADOR'
-          ? 'badge badge-moderador'
-          : 'badge badge-admin';
-    } else {
-      badge.textContent = 'ROL: USUARIO KAPIBARA';
-      badge.className = 'badge badge-muted';
-    }
-  }
-
-  applyProfilePrefsToDom();
-
-  const bannedTab = document.querySelector('[data-tab="banned"]');
-  if (bannedTab) bannedTab.textContent = `Baneados (${state.banned.length})`;
-
-  const showAdminWs = staff && (state.tab === 'admin' || state.tab === '__workspace__');
-  $('btnAdminPanel')?.classList.toggle('active', showAdminWs);
-  document.querySelector('.filters')?.classList.toggle('hidden', showAdminWs);
-  $('adminWorkspace')?.classList.toggle('hidden', !showAdminWs);
-  const showFleet = state.tab === 'fleet';
-  const showDriverTelemetry = state.tab === 'drivers' && state.driverSection === 'telemetry';
-  const showDriverSections = state.tab === 'drivers';
-  $('fleetWorkspace')?.classList.toggle('hidden', !showFleet);
-  $('driverSectionsNav')?.classList.toggle('hidden', !showDriverSections);
-  $('driverTelemetryWorkspace')?.classList.toggle('hidden', !showDriverTelemetry);
-  $('mainTableCard')?.classList.toggle('hidden', showAdminWs || showFleet || showDriverTelemetry || (state.tab === 'drivers' && state.driverSection !== 'truckbook'));
-  document.querySelector('.filters')?.classList.toggle('hidden', showAdminWs || showFleet || showDriverTelemetry);
-  document.querySelectorAll('[data-driver-section]').forEach(btn => {
-    const active = btn.dataset.driverSection === state.driverSection;
-    btn.classList.toggle('active', active);
-    btn.classList.toggle('btn-info', active);
-    btn.classList.toggle('btn-secondary', !active);
-  });
 }
 
 $('btnMyProfile')?.addEventListener('click', openProfileModal);
 $('btnProfileClose')?.addEventListener('click', () => $('profileModal')?.close());
+$('btnProfileCloseTop')?.addEventListener('click', () => $('profileModal')?.close());
 
 $('btnProfileReset')?.addEventListener('click', () => {
   saveProfilePrefs({ displayName: '', avatar: 'TK', compactTables: false });
@@ -420,6 +133,91 @@ $('btnProfileReset')?.addEventListener('click', () => {
 $('btnProfileLogout')?.addEventListener('click', async () => {
   $('profileModal')?.close();
   $('btnLogout')?.click();
+});
+
+$('btnProfileGoPanel')?.addEventListener('click', () => {
+  $('profileModal')?.close();
+  $('btnAdminPanel')?.click();
+});
+
+$('btnProfileExportCsv')?.addEventListener('click', () => {
+  $('btnExportCsv')?.click();
+});
+
+$('btnProfileChangePass')?.addEventListener('click', () => {
+  $('profileChangePassForm')?.classList.toggle('hidden');
+  if ($('profileMsg')) $('profileMsg').textContent = '';
+});
+
+$('btnProfileCancelPass')?.addEventListener('click', () => {
+  $('profileChangePassForm')?.classList.add('hidden');
+});
+
+$('btnProfileInstallTelemetry')?.addEventListener('click', () => {
+  $('profileModal')?.close();
+  $('desktopInstallTelemetry')?.click();
+});
+
+$('profileOpenAtLogin')?.addEventListener('change', async (e) => {
+  const checked = e.currentTarget.checked;
+  const msg = $('profileMsg');
+  try {
+    const res = await fetch('/desktop/startup', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: checked })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Error HTTP ${res.status}`);
+    e.currentTarget.checked = Boolean(data.openAtLogin);
+    if (msg) msg.textContent = data.openAtLogin ? 'KAPIBARA se abrirá al iniciar Windows.' : 'Inicio automático desactivado.';
+  } catch (err) {
+    e.currentTarget.checked = !checked;
+    if (msg) msg.textContent = err.message || 'No se pudo cambiar el inicio automático.';
+  }
+});
+
+$('profileChangePassForm')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = $('profileMsg');
+  if (!state.user?.username) {
+    if (msg) msg.textContent = 'Iniciá sesión para cambiar tu contraseña.';
+    return;
+  }
+  const fd = Object.fromEntries(new FormData(e.currentTarget));
+  if (fd.newPassword !== fd.confirmPassword) {
+    if (msg) msg.textContent = 'Las contraseñas nuevas no coinciden.';
+    return;
+  }
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      username: state.user.username,
+      currentPassword: fd.currentPassword,
+      newPassword: fd.newPassword,
+      confirmPassword: fd.confirmPassword
+    })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (msg) msg.textContent = res.ok ? 'Contraseña actualizada correctamente.' : (data.error || 'No se pudo cambiar la contraseña.');
+  if (res.ok) {
+    e.currentTarget.reset();
+    e.currentTarget.classList.add('hidden');
+  }
+});
+
+$('profileForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const form = e.currentTarget;
+  const displayName = String(form.elements.namedItem('displayName')?.value || '').trim();
+  const avatar = String(form.elements.namedItem('avatar')?.value || 'TK').trim();
+  const compactTables = Boolean(form.elements.namedItem('compactTables')?.checked);
+
+  saveProfilePrefs({ displayName, avatar, compactTables });
+  applyProfilePrefsToDom();
+  if ($('profileMsg')) $('profileMsg').textContent = 'Perfil guardado en este navegador.';
 });
 
 $('profileForm')?.addEventListener('submit', (e) => {
