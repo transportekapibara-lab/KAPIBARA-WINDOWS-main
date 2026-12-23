@@ -26,6 +26,9 @@ const DEFAULT_TB_OVERRIDES = {
   iluciano: '566595'
 };
 
+const usePhotoByDefault = ['TK', 'TRUCK', 'RADAR', 'EURO', 'RUTASARGENTINA', 'STAFF'].includes(chosen);
+const STAFF_AVATAR_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
+
 function sanitizeUrlCredentials() {
   if (typeof window === 'undefined') return;
   const search = window.location.search || '';
@@ -35,16 +38,97 @@ function sanitizeUrlCredentials() {
   }
 }
 
+function canUseStaffAvatar() {
+  const role = String(state.user?.role || '').toUpperCase();
+  return STAFF_AVATAR_ROLES.includes(role);
+}
+
+function isSafeAvatarUrl(rawUrl) {
+  const value = String(rawUrl || '').trim();
+  if (!value) return '';
+  if (/^(https?:\/\/|\/|\.\/|\.\.\/)/i.test(value)) return value;
+  return '';
+}
+
+function normalizeAvatarSelection(avatar, avatarUrl) {
+  const upper = String(avatar || 'TK').toUpperCase();
+  if (upper === 'STAFF' && !canUseStaffAvatar()) {
+    return avatarUrl ? 'CUSTOM' : 'TK';
+  }
+  const allowed = [...AVATAR_POOL, 'STAFF', 'CUSTOM'];
+  return allowed.includes(upper) ? upper : 'TK';
+}
+
+function syncAvatarRoleOptions() {
+  const select = $('profileAvatarSelect');
+  if (!select) return;
+  const staffOption = select.querySelector('option[value="STAFF"]');
+  const allowed = canUseStaffAvatar();
+  if (staffOption) {
+    staffOption.hidden = !allowed;
+    staffOption.disabled = !allowed;
+  }
+}
+
+function applyAvatarVisual(el, avatar, avatarUrl) {
+  if (!el) return;
+  const safeUrl = isSafeAvatarUrl(avatarUrl);
+  const chosen = normalizeAvatarSelection(avatar, safeUrl);
+
+  el.dataset.avatar = chosen;
+
+  if (safeUrl) {
+    el.style.setProperty('--avatar-custom-url', `url("${safeUrl.replace(/"/g, '%22')}")`);
+    el.dataset.customPhoto = 'true';
+    el.classList.add('has-photo');
+    el.textContent = '';
+    return;
+  }
+
+  delete el.dataset.customPhoto;
+  el.style.removeProperty('--avatar-custom-url');
+
+  const labels = {
+    TK: 'TK',
+    TRUCK: '🚛',
+    RADAR: '📡',
+    NIGHT: '🌙',
+    HEAVY: '⚙️',
+    STAFF: '★',
+    CUSTOM: 'URL'
+  };
+
+  const usePhotoByDefault = chosen === 'TK' || chosen === 'TRUCK';
+  el.classList.toggle('has-photo', usePhotoByDefault);
+  el.textContent = usePhotoByDefault ? '' : (labels[chosen] || 'TK');
+}
+
+function updateProfileAvatarInputsVisibility() {
+  const select = $('profileAvatarSelect');
+  const wrap = $('profileAvatarUrlWrap');
+  if (!select || !wrap) return;
+  const val = String(select.value || 'TK').toUpperCase();
+  wrap.classList.toggle('hidden', !['TK', 'TRUCK', 'CUSTOM'].includes(val));
+}
+
+function pickRandomKapibaraAvatar() {
+  const pool = canUseStaffAvatar() ? [...AVATAR_POOL, 'STAFF'] : AVATAR_POOL;
+  const current = String($('profileAvatarSelect')?.value || '').toUpperCase();
+  const candidates = pool.filter(x => x !== current);
+  return candidates[Math.floor(Math.random() * candidates.length)] || 'TK';
+}
+
 function loadProfilePrefs() {
   try {
     const raw = JSON.parse(localStorage.getItem(PROFILE_PREFS_KEY) || '{}');
     return {
       displayName: String(raw?.displayName || '').trim(),
       avatar: String(raw?.avatar || 'TK').trim() || 'TK',
+      avatarUrl: String(raw?.avatarUrl || '').trim(),
       compactTables: Boolean(raw?.compactTables)
     };
   } catch {
-    return { displayName: '', avatar: 'TK', compactTables: false };
+    return { displayName: '', avatar: 'TK', avatarUrl: '', compactTables: false };
   }
 }
 
@@ -52,6 +136,7 @@ function saveProfilePrefs(prefs) {
   localStorage.setItem(PROFILE_PREFS_KEY, JSON.stringify({
     displayName: String(prefs?.displayName || '').trim(),
     avatar: String(prefs?.avatar || 'TK').trim() || 'TK',
+    avatarUrl: String(prefs?.avatarUrl || '').trim(),
     compactTables: Boolean(prefs?.compactTables)
   }));
 }
@@ -60,9 +145,9 @@ function applyProfilePrefsToDom() {
   const prefs = loadProfilePrefs();
   document.body.classList.toggle('compact-tables', prefs.compactTables);
 
-  const badgeText = prefs.avatar || 'TK';
-  if ($('profileAvatarBadge')) $('profileAvatarBadge').textContent = badgeText;
-  if ($('profileModalAvatar')) $('profileModalAvatar').textContent = badgeText;
+  syncAvatarRoleOptions();
+  applyAvatarVisual($('profileAvatarBadge'), prefs.avatar, prefs.avatarUrl);
+  applyAvatarVisual($('profileModalAvatar'), prefs.avatar, prefs.avatarUrl);
 
   const username = state.user?.username ? `@${state.user.username}` : '@invitado';
   if ($('profileUsernameText')) $('profileUsernameText').textContent = username;
@@ -108,8 +193,12 @@ function openProfileModal() {
 
   const prefs = loadProfilePrefs();
   const effectiveName = prefs.displayName || state.user?.name || '';
+  const chosenAvatar = normalizeAvatarSelection(prefs.avatar, prefs.avatarUrl);
+
+  syncAvatarRoleOptions();
   form.elements.namedItem('displayName').value = effectiveName;
-  form.elements.namedItem('avatar').value = ['TK', '🚛', '📡', '⭐'].includes(prefs.avatar) ? prefs.avatar : 'TK';
+  if ($('profileAvatarSelect')) $('profileAvatarSelect').value = chosenAvatar;
+  if ($('profileAvatarUrl')) $('profileAvatarUrl').value = prefs.avatarUrl || '';
   form.elements.namedItem('compactTables').checked = prefs.compactTables;
 
   const staff = canAccessStaffActions();
@@ -118,7 +207,8 @@ function openProfileModal() {
   $('profileChangePassForm')?.classList.add('hidden');
   if ($('profileMsg')) $('profileMsg').textContent = '';
 
-  applyProfilePrefsToDom();
+  updateProfileAvatarInputsVisibility();
+  applyAvatarVisual($('profileModalAvatar'), chosenAvatar, prefs.avatarUrl);
   syncProfileDesktopState();
   modal.showModal();
 }
@@ -127,8 +217,35 @@ $('btnMyProfile')?.addEventListener('click', openProfileModal);
 $('btnProfileClose')?.addEventListener('click', () => $('profileModal')?.close());
 $('btnProfileCloseTop')?.addEventListener('click', () => $('profileModal')?.close());
 
+$('profileAvatarSelect')?.addEventListener('change', () => {
+  updateProfileAvatarInputsVisibility();
+  applyAvatarVisual(
+    $('profileModalAvatar'),
+    $('profileAvatarSelect')?.value,
+    $('profileAvatarUrl')?.value
+  );
+});
+
+$('profileAvatarUrl')?.addEventListener('input', () => {
+  applyAvatarVisual(
+    $('profileModalAvatar'),
+    $('profileAvatarSelect')?.value,
+    $('profileAvatarUrl')?.value
+  );
+});
+
+$('btnProfileRandomAvatar')?.addEventListener('click', () => {
+  const next = pickRandomKapibaraAvatar();
+  if ($('profileAvatarSelect')) $('profileAvatarSelect').value = next;
+  if ($('profileAvatarUrl') && !['TK', 'TRUCK', 'CUSTOM'].includes(next)) {
+    $('profileAvatarUrl').value = '';
+  }
+  updateProfileAvatarInputsVisibility();
+  applyAvatarVisual($('profileModalAvatar'), next, $('profileAvatarUrl')?.value || '');
+});
+
 $('btnProfileReset')?.addEventListener('click', () => {
-  saveProfilePrefs({ displayName: '', avatar: 'TK', compactTables: false });
+  saveProfilePrefs({ displayName: '', avatar: 'TK', avatarUrl: '', compactTables: false });
   openProfileModal();
   if ($('profileMsg')) $('profileMsg').textContent = 'Preferencias restablecidas.';
 });
@@ -215,10 +332,12 @@ $('profileForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const form = e.currentTarget;
   const displayName = String(form.elements.namedItem('displayName')?.value || '').trim();
-  const avatar = String(form.elements.namedItem('avatar')?.value || 'TK').trim();
+  const rawAvatarUrl = String($('profileAvatarUrl')?.value || '').trim();
+  const avatarUrl = isSafeAvatarUrl(rawAvatarUrl);
+  const avatar = normalizeAvatarSelection($('profileAvatarSelect')?.value, avatarUrl);
   const compactTables = Boolean(form.elements.namedItem('compactTables')?.checked);
 
-  saveProfilePrefs({ displayName, avatar, compactTables });
+  saveProfilePrefs({ displayName, avatar, avatarUrl, compactTables });
   applyProfilePrefsToDom();
   if ($('profileMsg')) $('profileMsg').textContent = 'Perfil guardado en este navegador.';
 });

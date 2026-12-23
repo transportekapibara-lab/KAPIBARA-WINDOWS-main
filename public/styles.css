@@ -9,6 +9,14 @@
   --amber: #f59e0b;
   --red: #dc2626;
   --cyan: #00b7ff;
+
+  --avatar-tk-url: url("./Avatar/trk.jpg");
+  --avatar-truck-url: url("./Avatar/camion.png");
+  --avatar-radar-url: url("./Avatar/ceibo.jpg");
+  --avatar-euro-url: url("./Avatar/euro.png");
+  --avatar-rutas-url: url("./Avatar/rutasargentina.png");
+  --avatar-staff-url: url("./Avatar/carpincho.png");
+  --avatar-custom-url: none;
 }
 
 * { box-sizing: border-box; }
@@ -64,23 +72,84 @@ main.container {
 }
 
 .profile-avatar {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 6px;
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
   border-radius: 999px;
-  background: #1677ff;
-  color: #fff;
-  font-size: 0.75rem;
+  overflow: hidden;
+  background: linear-gradient(135deg, #0f243d, #133b5c);
+  color: #eaf4ff;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  font-size: 0.78rem;
   font-weight: 800;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
 }
 
 .profile-avatar-lg {
-  min-width: 46px;
-  height: 46px;
+  min-width: 56px;
+  width: 56px;
+  height: 56px;
   font-size: 1.15rem;
+}
+
+.profile-avatar.has-photo {
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="TK"] {
+  background-image: var(--avatar-tk-url);
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="TRUCK"] {
+  background-image: var(--avatar-truck-url);
+  border-color: #22c55e;
+  box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.2);
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="RADAR"] {
+  background-image: var(--avatar-radar-url);
+  border-color: #00b7ff;
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="EURO"] {
+  background-image: var(--avatar-euro-url);
+  border-color: #fbbf24;
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="RUTASARGENTINA"] {
+  background-image: var(--avatar-rutas-url);
+  border-color: #94a3b8;
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="STAFF"] {
+  background-image: var(--avatar-staff-url);
+  border-color: #fbbf24;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45);
+  color: transparent;
+}
+
+.profile-avatar[data-avatar="CUSTOM"] {
+  background-image: var(--avatar-custom-url);
+  border-color: #a855f7;
+}
+
+.profile-avatar[data-custom-photo="true"] {
+  background-image: var(--avatar-custom-url);
+  color: transparent;
 }
 
 .profile-summary {
@@ -505,10 +574,12 @@ body.auth-logged-out footer.app-footer { display: none !important; }
 #desktopControlsMessage { min-height:1.3em; margin:8px 0 0; }
 
 .live-telemetry-stats-panel,.live-trip-log-panel{margin:14px 0 18px}.live-trip-details{min-width:260px;max-width:680px}.live-trip-details summary{cursor:pointer;color:#7dd3fc;font-weight:700}.live-trip-details>div{padding:10px 0;max-width:100%;overflow:auto}.live-trip-details h5{margin:12px 0 6px}.live-trip-details ul{padding-left:20px;max-height:240px;overflow:auto}.live-trip-details li{font-size:.82rem;padding:3px 0}.live-trip-details .table-wrap{max-height:320px;overflow:auto}.live-trip-details table{font-size:.78rem}
+
 body:not(.auth-logged-out) #loginCard,
 body:not(.auth-logged-out) #publicNotice {
   display: none !important;
 }
+
 .profile-modal-head {
   display: flex;
   justify-content: space-between;

@@ -16,7 +16,7 @@
           <h1 class="brand-title">PANEL | TRANSPORTE KAPIBARA</h1>
           <div class="brand-meta">
             <button id="btnMyProfile" type="button" class="profile-trigger" aria-haspopup="dialog" aria-controls="profileModal">
-              <span id="profileAvatarBadge" class="profile-avatar">TK</span>
+              <span id="profileAvatarBadge" class="profile-avatar" data-avatar="TK">TK</span>
               <span>Mi perfil</span>
             </button>
           </div>
@@ -149,7 +149,7 @@
 
       <form id="profileForm">
         <div class="profile-summary">
-          <span id="profileModalAvatar" class="profile-avatar profile-avatar-lg">TK</span>
+          <span id="profileModalAvatar" class="profile-avatar profile-avatar-lg" data-avatar="TK">TK</span>
           <div class="profile-summary-copy">
             <div id="profileUsernameText" class="muted">@invitado</div>
             <span id="roleBadge" class="badge badge-muted">ROL: USUARIO KAPIBARA</span>
@@ -161,13 +161,24 @@
         </label>
 
         <label>Insignia / Avatar
-          <select name="avatar">
+          <select name="avatar" id="profileAvatarSelect">
             <option value="TK">TK · Transporte Kapibara</option>
-            <option value="🚛">🚛 · Camión</option>
-            <option value="📡">📡 · Telemetría</option>
-            <option value="⭐">⭐ · Staff</option>
+            <option value="TRUCK">Camión · Foto de flota</option>
+            <option value="RADAR">Mapa Ceibo</option>
+            <option value="RUTAS">Rutas Argentina · ETS2</option>
+            <option value="EURO">ETS2</option>
+            <option value="STAFF" data-staff-only="true">Staff · Solo Owner/Admin/Moderador</option>
           </select>
         </label>
+
+        <div id="profileAvatarUrlWrap" class="hidden">
+          <label>URL de imagen del avatar
+            <input type="url" name="avatarUrl" id="profileAvatarUrl" placeholder="https://... o ./carpinchito.png" />
+          </label>
+          <div class="actions" style="margin-top:6px;">
+            <button type="button" id="btnProfileRandomAvatar" class="btn btn-secondary btn-sm">🎲 Avatar al azar</button>
+          </div>
+        </div>
 
         <label class="profile-check">
           <input type="checkbox" name="compactTables" />
