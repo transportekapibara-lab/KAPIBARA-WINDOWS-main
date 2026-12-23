@@ -94,7 +94,7 @@ function applyAvatarVisual(el, avatar, avatarUrl) {
     TRUCK: '🚛',
     RADAR: '📡',
     EURO: '🇪🇺',
-    RUTASARGENTINA: '🇦🇷',
+    CAMIONERO: '🚚',
     STAFF: '★',
     CUSTOM: 'URL'
   };
@@ -1057,7 +1057,9 @@ function renderAdminSubtab() {
       <table>
         <thead><tr><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead>
         <tbody>
-          ${state.staff.map((u) => `
+          ${state.staff.map((u) => {
+            const isSelf = String(u.username || '').toLowerCase() === String(state.user?.username || '').toLowerCase();
+            return `
             <tr>
               <td><code>${u.username}</code></td>
               <td>${u.name}</td>
@@ -1066,9 +1068,10 @@ function renderAdminSubtab() {
               <td>
                 <button class="btn btn-amber" type="button" data-edit-staff="${u.id ?? u.username}">Editar</button>
                 <button class="btn btn-secondary" type="button" data-toggle-user="${u.username}" data-active="${u.active === false}">${u.active !== false ? 'Desactivar' : 'Activar'}</button>
+                ${owner && !isSelf ? `<button class="btn btn-danger" type="button" data-delete-user="${u.username}" data-user-id="${u.id ?? ''}">Eliminar</button>` : ''}
               </td>
-            </tr>
-          `).join('')}
+            </tr>`;
+          }).join('')}
         </tbody>
       </table>
     `;
@@ -1542,7 +1545,7 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  const target = e.target.closest('[data-open-subtab], [data-ban-driver], [data-toggle-user], [data-edit-staff], [data-save-tb-id], [data-reset-tb-id], [data-apply-bulk-tb], [data-reset-all-tb], [data-delete-driver], [data-restore-driver]');
+  const target = e.target.closest('[data-open-subtab], [data-ban-driver], [data-toggle-user], [data-delete-user], [data-edit-staff], [data-save-tb-id], [data-reset-tb-id], [data-apply-bulk-tb], [data-reset-all-tb], [data-delete-driver], [data-restore-driver]');
   if (!target) return;
 
   if (target.dataset.deleteDriver) {
@@ -1692,6 +1695,41 @@ document.addEventListener('click', async (e) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: target.dataset.toggleUser, active: target.dataset.active === 'true' })
     });
+    await refreshAll();
+    return;
+  }
+
+  if (target.dataset.deleteUser) {
+    if (!isOwner()) {
+      alert('Solo el rol OWNER puede eliminar cuentas.');
+      return;
+    }
+    const username = target.dataset.deleteUser;
+    const id = target.dataset.userId || undefined;
+    if (!confirm(`¿Eliminar definitivamente la cuenta "${username}"? Esta acción no se puede deshacer.`)) return;
+
+    let res = await fetch('/api/users', {
+      method: 'DELETE',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, username })
+    });
+
+    if (res.status === 404 || res.status === 405) {
+      res = await fetch('/api/admin/users', {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id, username })
+      });
+    }
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      alert(data.error || 'No se pudo eliminar la cuenta (revisá que el endpoint DELETE exista en /api/users).');
+      return;
+    }
+
     await refreshAll();
     return;
   }
