@@ -3,11 +3,15 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "functions": {
-    "api/index.js": {
-      "includeFiles": "conductores.txt"
+    "api/**/*.js": {
+      "includeFiles": "{conductores.txt,data/**}"
     }
   },
   "rewrites": [
+    {
+      "source": "/api/auth/:path*",
+      "destination": "/api/auth/:path*"
+    },
     {
       "source": "/api/:path*",
       "destination": "/api?__route=:path*"
