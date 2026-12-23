@@ -50,8 +50,6 @@ function renderLiveTracking() {
       <div class="fleet-live-line"><span>Distancia planificada</span><b>${trip.plannedDistanceKm ? `${fmt(trip.plannedDistanceKm)} km` : '—'}</b></div>
       <div class="fleet-live-line"><span>Viaje</span><b>${esc(route)}</b></div>
       <div class="fleet-live-line"><span>Carga</span><b>${esc(item.job?.cargo||'—')}</b></div>
-      <div class="fleet-live-line"><span>Coordenadas Ceibo (m)</span><b>${esc(location)}</b></div>
-      <div class="fleet-live-line"><span>Combustible</span><b>${item.online && item.truck?.fuel != null ? `${fmt(Math.round(item.truck.fuel))} L` : '—'}</b></div>
       <p class="muted">${esc(age)} · ${esc(since(item.lastSeenAt))}</p>
     </article>`;
   }).join('') : '<p class="muted">Todavía no hay conductores transmitiendo. Cada conductor debe instalar el plugin comunitario de telemetría SCS y ejecutar KAPIBARA LIVE mientras juega.</p>';
