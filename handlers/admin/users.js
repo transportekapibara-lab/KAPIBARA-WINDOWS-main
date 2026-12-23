@@ -9,14 +9,14 @@ function sanitizeUser(u) {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST' && req.method !== 'PATCH') {
+  if (!['GET', 'POST', 'PATCH', 'DELETE'].includes(req.method)) {
     return res.status(405).json({ error: 'Método no permitido' });
   }
 
   const session = await getSession(req);
   const role = String(session?.role || '').toUpperCase();
   if (!session || !['OWNER', 'ADMIN', 'MODERADOR'].includes(role)) {
-    return res.status(403).json({ error: 'Solo Moderadores, ADMIN u OWNER pueden gestionar aprobaciones' });
+    return res.status(403).json({ error: 'Solo Moderadores, ADMIN u OWNER pueden gestionar cuentas' });
   }
 
   try {
@@ -25,11 +25,15 @@ export default async function handler(req, res) {
     store.users = Array.isArray(store.users) ? store.users : [];
     store.auditLogs = Array.isArray(store.auditLogs) ? store.auditLogs : [];
 
+    if (req.method === 'GET') {
+      return res.status(200).json({ ok: true, users: store.users.map(sanitizeUser) });
+    }
+
     if (req.method === 'POST') {
       if (role !== 'OWNER') return res.status(403).json({ error: 'Solo OWNER puede crear cuentas de staff' });
       const cleanUsername = String(body.username || '').trim().toLowerCase();
       const cleanName = String(body.name || '').trim();
-      const cleanRole = String(body.role || 'MODERADOR').trim().toUpperCase();
+      const cleanRole = String(body.role || 'USUARIO').trim().toUpperCase();
       const rawPassword = String(body.password || '');
 
       if (!cleanUsername || !cleanName || !ROLES.has(cleanRole) || rawPassword.length < 4) {
@@ -65,6 +69,41 @@ export default async function handler(req, res) {
       await writeStore(store);
       const safeUsers = store.users.map(sanitizeUser);
       return res.status(201).json({ ok: true, user: sanitizeUser(newUser), users: safeUsers });
+    }
+
+    if (req.method === 'DELETE') {
+      if (role !== 'OWNER') return res.status(403).json({ error: 'Solo OWNER puede eliminar cuentas' });
+      const { id, username } = body;
+      const cleanUsername = String(username || '').trim().toLowerCase();
+
+      const targetIndex = store.users.findIndex(
+        (u) => (id && String(u.id) === String(id)) || (cleanUsername && String(u.username || '').toLowerCase() === cleanUsername)
+      );
+      if (targetIndex === -1) {
+        return res.status(404).json({ error: 'Usuario no encontrado' });
+      }
+
+      const target = store.users[targetIndex];
+      if (String(target.username || '').toLowerCase() === String(session.username || '').toLowerCase()) {
+        return res.status(400).json({ error: 'No podés eliminar tu propia cuenta' });
+      }
+
+      store.users.splice(targetIndex, 1);
+
+      const hasActiveOwner = store.users.some((u) => u.role === 'OWNER' && u.active !== false);
+      if (!hasActiveOwner) {
+        return res.status(400).json({ error: 'Debe quedar al menos un OWNER activo' });
+      }
+
+      store.auditLogs.unshift({
+        at: new Date().toISOString(),
+        actor: session.username,
+        action: 'DELETE_USER',
+        detail: `${target.username} (${target.name}, ${target.role})`
+      });
+
+      await writeStore(store);
+      return res.status(200).json({ ok: true, users: store.users.map(sanitizeUser) });
     }
 
     // PATCH: editar miembro existente

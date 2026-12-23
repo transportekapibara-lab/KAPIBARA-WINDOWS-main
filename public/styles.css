@@ -130,7 +130,7 @@ main.container {
 }
 
 .profile-avatar[data-avatar="CAMIONERO"] {
-  background-image: var(--avatar-rutas-url);
+  background-image: var(--avatar-camionero-url);
   border-color: #94a3b8;
   color: transparent;
 }

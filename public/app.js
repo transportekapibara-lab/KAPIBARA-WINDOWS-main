@@ -29,6 +29,7 @@ const DEFAULT_TB_OVERRIDES = {
 const AVATAR_POOL = ['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO'];
 const PHOTO_AVATARS = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF']);
 const STAFF_AVATAR_ROLES = ['OWNER', 'ADMIN', 'MODERADOR'];
+const ONLINE_WINDOW_MS = 90_000;
 
 function sanitizeUrlCredentials() {
   if (typeof window === 'undefined') return;
@@ -429,6 +430,15 @@ function parseTripTimestamp(value) {
   return Number.isNaN(direct) ? 0 : direct;
 }
 
+function getUserLastSeen(user) {
+  return user?.lastSeenAt || user?.lastLoginAt || user?.updatedAt || user?.createdAt || null;
+}
+
+function isUserOnline(user) {
+  const ts = parseTripTimestamp(user?.lastSeenAt);
+  return ts > 0 && (Date.now() - ts) <= ONLINE_WINDOW_MS;
+}
+
 function getDriverLatestActivity(driver) {
   const key = String(driver?.name || '').trim().toLowerCase();
   const baseTs = parseTripTimestamp(driver?.lastTripAt);
@@ -623,6 +633,7 @@ function renderHeaderAndAuth() {
     if (btn) btn.classList.toggle('hidden', !admin);
   });
   document.querySelector('.subtab[data-subtab="staff"]')?.classList.toggle('hidden', !staff);
+  document.querySelector('.subtab[data-subtab="sessions"]')?.classList.toggle('hidden', !staff);
   document.querySelector('.subtab[data-subtab="config"]')?.classList.toggle('hidden', !owner);
 
   const badge = $('roleBadge');
@@ -758,21 +769,12 @@ $('createStaffForm')?.addEventListener('submit', async (e) => {
 
   if (msgEl) msgEl.textContent = '';
 
-  let res = await fetch('/api/users', {
+  const res = await fetch('/api/admin/users', {
     method: 'POST',
     credentials: 'include',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-
-  if (res.status === 404 || res.status === 405) {
-    res = await fetch('/api/admin/users', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-  }
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -949,7 +951,7 @@ async function loadStaff() {
     state.staff = [];
     return;
   }
-  const res = await fetch('/api/users', { credentials: 'include' });
+  const res = await fetch('/api/admin/users', { credentials: 'include' });
   if (res.ok) {
     const data = await res.json();
     state.staff = data.users || [];
@@ -1075,6 +1077,48 @@ function renderAdminSubtab() {
         </tbody>
       </table>
     `;
+    return;
+  }
+
+  if (state.subtab === 'sessions') {
+    const users = state.staff || [];
+    const onlineCount = users.filter(isUserOnline).length;
+    box.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <span class="muted">En línea ahora: <strong class="green">${onlineCount}</strong> / ${users.length} (ventana de 90 s)</span>
+        <button id="btnRefreshSessions" type="button" class="btn btn-secondary btn-sm">Actualizar ahora</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Usuario</th>
+            <th>Nombre</th>
+            <th>Rol</th>
+            <th>Estado</th>
+            <th>Última conexión</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${users.length ? users.map((u) => {
+            const online = isUserOnline(u);
+            const lastSeen = getUserLastSeen(u);
+            return `
+              <tr>
+                <td><code>${u.username}</code></td>
+                <td>${u.name || '-'}</td>
+                <td class="amber">${u.role || 'USUARIO'}</td>
+                <td><span class="pill ${online ? 'pill-active' : 'pill-inactive'}">${online ? 'En línea' : 'Desconectado'}</span></td>
+                <td>${formatAuditDate(lastSeen)}</td>
+              </tr>
+            `;
+          }).join('') : '<tr><td colspan="5" class="muted">Sin usuarios cargados.</td></tr>'}
+        </tbody>
+      </table>
+    `;
+    $('btnRefreshSessions')?.addEventListener('click', async () => {
+      await loadStaff();
+      renderAdminSubtab();
+    });
     return;
   }
 
@@ -1312,7 +1356,7 @@ async function refreshAll() {
     }
   }
 
-  if (isOwner()) {
+  if (staff) {
     await loadStaff();
   } else {
     state.staff = [];
@@ -1689,7 +1733,7 @@ document.addEventListener('click', async (e) => {
       alert('Solo Moderadores, ADMIN u OWNER pueden aprobar cuentas.');
       return;
     }
-    await fetch('/api/users', {
+    await fetch('/api/admin/users', {
       method: 'PATCH',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
@@ -1708,25 +1752,16 @@ document.addEventListener('click', async (e) => {
     const id = target.dataset.userId || undefined;
     if (!confirm(`¿Eliminar definitivamente la cuenta "${username}"? Esta acción no se puede deshacer.`)) return;
 
-    let res = await fetch('/api/users', {
+    const res = await fetch('/api/admin/users', {
       method: 'DELETE',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, username })
     });
 
-    if (res.status === 404 || res.status === 405) {
-      res = await fetch('/api/admin/users', {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id, username })
-      });
-    }
-
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      alert(data.error || 'No se pudo eliminar la cuenta (revisá que el endpoint DELETE exista en /api/users).');
+      alert(data.error || 'No se pudo eliminar la cuenta.');
       return;
     }
 
