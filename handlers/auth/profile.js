@@ -6,7 +6,10 @@ const AVATAR_POOL = new Set(['TK', 'TRUCK', 'RADAR', 'EURO', 'CAMIONERO', 'STAFF
 function sanitizeAvatarUrl(rawUrl) {
   const value = String(rawUrl || '').trim();
   if (!value) return '';
-  if (/^(https?:\/\/|\/|\.\/|\.\.\/)/i.test(value)) return value.slice(0, 300);
+  // Solo URLs HTTP/HTTPS públicas o rutas relativas del deploy (evita blob:, data: o rutas locales rotas entre PCs)
+  if (/^(https?:\/\/|\/|\.\/|\.\.\/)/i.test(value)) {
+    return value.slice(0, 300);
+  }
   return '';
 }
 

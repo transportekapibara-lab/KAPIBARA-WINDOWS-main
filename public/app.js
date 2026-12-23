@@ -72,32 +72,47 @@ function applyAvatarVisual(el, avatar, avatarUrl) {
   const safeUrl = isSafeAvatarUrl(avatarUrl);
   const chosen = normalizeAvatarSelection(avatar, safeUrl);
 
+  const applyBadgeFallback = () => {
+    delete el.dataset.customPhoto;
+    el.style.removeProperty('--avatar-custom-url');
+    el.dataset.avatar = chosen;
+
+    const labels = {
+      TK: 'TK',
+      TRUCK: '🚛',
+      RADAR: '📡',
+      EURO: '🇪🇺',
+      CAMIONERO: '🚚',
+      STAFF: '★',
+      CUSTOM: 'URL'
+    };
+
+    const usePhotoByDefault = PHOTO_AVATARS.has(chosen);
+    el.classList.toggle('has-photo', usePhotoByDefault);
+    el.textContent = usePhotoByDefault ? '' : (labels[chosen] || 'TK');
+  };
+
   el.dataset.avatar = chosen;
 
-  if (safeUrl) {
+  if (!safeUrl) {
+    applyBadgeFallback();
+    return;
+  }
+
+  const probe = new Image();
+  probe.referrerPolicy = 'no-referrer';
+  probe.onload = () => {
+    if (!el.isConnected) return;
     el.style.setProperty('--avatar-custom-url', `url("${safeUrl.replace(/"/g, '%22')}")`);
     el.dataset.customPhoto = 'true';
     el.classList.add('has-photo');
     el.textContent = '';
-    return;
-  }
-
-  delete el.dataset.customPhoto;
-  el.style.removeProperty('--avatar-custom-url');
-
-  const labels = {
-    TK: 'TK',
-    TRUCK: '🚛',
-    RADAR: '📡',
-    EURO: '🇪🇺',
-    CAMIONERO: '🚚',
-    STAFF: '★',
-    CUSTOM: 'URL'
   };
-
-  const usePhotoByDefault = PHOTO_AVATARS.has(chosen);
-  el.classList.toggle('has-photo', usePhotoByDefault);
-  el.textContent = usePhotoByDefault ? '' : (labels[chosen] || 'TK');
+  probe.onerror = () => {
+    if (!el.isConnected) return;
+    applyBadgeFallback();
+  };
+  probe.src = safeUrl;
 }
 
 function updateProfileAvatarInputsVisibility() {
