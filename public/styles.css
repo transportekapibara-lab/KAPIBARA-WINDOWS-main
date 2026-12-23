@@ -505,3 +505,7 @@ body.auth-logged-out footer.app-footer { display: none !important; }
 #desktopControlsMessage { min-height:1.3em; margin:8px 0 0; }
 
 .live-telemetry-stats-panel,.live-trip-log-panel{margin:14px 0 18px}.live-trip-details{min-width:260px;max-width:680px}.live-trip-details summary{cursor:pointer;color:#7dd3fc;font-weight:700}.live-trip-details>div{padding:10px 0;max-width:100%;overflow:auto}.live-trip-details h5{margin:12px 0 6px}.live-trip-details ul{padding-left:20px;max-height:240px;overflow:auto}.live-trip-details li{font-size:.82rem;padding:3px 0}.live-trip-details .table-wrap{max-height:320px;overflow:auto}.live-trip-details table{font-size:.78rem}
+body:not(.auth-logged-out) #loginCard,
+body:not(.auth-logged-out) #publicNotice {
+  display: none !important;
+}
