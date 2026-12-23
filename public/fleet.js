@@ -228,7 +228,10 @@ document.querySelectorAll('.tab[data-tab="fleet"]').forEach(btn => btn.addEventL
 document.querySelectorAll('.tab:not([data-tab="fleet"])').forEach(btn => btn.addEventListener('click', () => { $f('fleetWorkspace')?.classList.add('hidden'); }));
 $f('btnAdminPanel')?.addEventListener('click', () => $f('fleetWorkspace')?.classList.add('hidden'));
 
-setInterval(() => { if (!$f('fleetWorkspace')?.classList.contains('hidden') && document.visibilityState === 'visible') refreshFleet(); }, 10000);
+setInterval(() => {
+  if (!fleet.user) return;
+  if (!$f('fleetWorkspace')?.classList.contains('hidden') && document.visibilityState === 'visible') refreshFleet();
+}, 10000);
 
 // --- Ceibo map image + affine calibration (X/Z world coordinates -> image pixels) ---
 const CEIBO_KEY = 'kapibara.ceibo-map.v1';
@@ -389,10 +392,21 @@ $f('ceiboResetMap')?.addEventListener('click', () => {
 });
 restoreCeibo();
 
-// Windows desktop-only controls: hidden automatically in the browser version.
+// Windows desktop-only controls: skipped automatically in Vercel/browser builds.
+function isDesktopHost() {
+  if (typeof window === 'undefined') return false;
+  if (window.kapibaraDesktop || window.__KAPIBARA_DESKTOP__) return true;
+  const host = window.location?.hostname || '';
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
 async function initDesktopControls() {
   const panel = $f('desktopControlsPanel');
   if (!panel) return;
+  if (!isDesktopHost()) {
+    panel.style.display = 'none';
+    return;
+  }
   try {
     const response = await fetch('/desktop/settings', { cache: 'no-store' });
     if (!response.ok) return;
