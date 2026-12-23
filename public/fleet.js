@@ -109,13 +109,6 @@ function renderFleet() {
   const vehicles = fleet.vehicles || [];
   const activeAssignments = (fleet.assignments || []).filter(a => !a.endedAt);
 
-  setHtml('fleetKpis', [
-    ['CAMIONES REGISTRADOS', vehicles.length],
-    ['DISPONIBLES', vehicles.filter(v => v.status === 'DISPONIBLE').length],
-    ['ASIGNADOS', activeAssignments.length],
-    ['MANTENIMIENTOS ABIERTOS', (fleet.maintenance || []).filter(m => m.status !== 'COMPLETADO').length]
-  ].map(([label,value]) => `<div class="card kpi"><small>${label}</small><strong>${fmt(value)}</strong></div>`).join(''));
-
   for (const id of ['vehicleForm','assignmentForm','maintenanceForm','livePairingForm']) {
     const form = $f(id);
     if (form) form.classList.toggle('hidden', !admin);
