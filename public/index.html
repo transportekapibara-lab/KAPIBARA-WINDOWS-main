@@ -15,7 +15,10 @@
         <div class="brand-copy">
           <h1 class="brand-title">PANEL | TRANSPORTE KAPIBARA</h1>
           <div class="brand-meta">
-            <span id="roleBadge" class="badge badge-muted">MODO PÚBLICO (SOLO LECTURA)</span>
+            <button id="btnMyProfile" type="button" class="profile-trigger" aria-haspopup="dialog" aria-controls="profileModal">
+              <span id="profileAvatarBadge" class="profile-avatar">TK</span>
+              <span>Mi perfil</span>
+            </button>
           </div>
         </div>
       </div>
@@ -137,6 +140,45 @@
       </div>
       <div id="adminSubcontent" class="subcontent"></div>
     </section>
+
+    <dialog id="profileModal" class="card">
+      <h3>Mi perfil</h3>
+      <form id="profileForm">
+        <div class="profile-summary">
+          <span id="profileModalAvatar" class="profile-avatar profile-avatar-lg">TK</span>
+          <div>
+            <div id="profileUsernameText" class="muted">@invitado</div>
+            <span id="roleBadge" class="badge badge-muted">ROL: USUARIO KAPIBARA</span>
+          </div>
+        </div>
+
+        <label>Nombre visible
+          <input type="text" name="displayName" maxlength="40" placeholder="Tu nombre en el panel" required />
+        </label>
+
+        <label>Insignia / Avatar
+          <select name="avatar">
+            <option value="TK">TK · Transporte Kapibara</option>
+            <option value="🚛">🚛 · Camión</option>
+            <option value="📡">📡 · Telemetría</option>
+            <option value="⭐">⭐ · Staff</option>
+          </select>
+        </label>
+
+        <label class="profile-check">
+          <input type="checkbox" name="compactTables" />
+          Vista compacta en tablas
+        </label>
+
+        <p id="profileMsg" class="msg"></p>
+        <div class="actions profile-actions">
+          <button type="button" id="btnProfileReset" class="btn btn-secondary">Restablecer</button>
+          <button type="button" id="btnProfileLogout" class="btn btn-danger-outline hidden">Cerrar sesión</button>
+          <button type="button" id="btnProfileClose" class="btn btn-secondary">Cerrar</button>
+          <button type="submit" class="btn btn-success">Guardar perfil</button>
+        </div>
+      </form>
+    </dialog>
 
     <dialog id="staffModal" class="card">
       <h3>Editar miembro del Staff</h3>
