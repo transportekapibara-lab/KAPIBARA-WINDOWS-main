@@ -1,0 +1,35 @@
+name: Crear instalador KAPIBARA Windows
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Instalar dependencias
+        # npm ci falla si package-lock.json quedó desincronizado.
+        # npm install sincroniza el lockfile en el runner y permite continuar.
+        run: npm install --no-audit --no-fund
+      - name: Crear instalador y portable
+        run: npm run dist -- --publish never
+      - name: Publicar instaladores como artefactos
+        uses: actions/upload-artifact@v4
+        with:
+          name: KAPIBARA-WINDOWS-1.5.0
+          path: |
+            dist/*.exe
+          if-no-files-found: error
+          retention-days: 14
